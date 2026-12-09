@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
 import "./App.css";
+import { FlyingSwordScene } from "./game/FlyingSwordScene";
+import { buildHandState } from "./game/gestureRules";
+import { EMPTY_HAND_STATE, type Gesture, type HandState } from "./game/types";
 
 // MediaPipe 官方定义的 21 个手部关键点连接关系
 const HAND_CONNECTIONS: [number, number][] = [
@@ -17,6 +20,14 @@ const FINGER_TIPS = new Set([4, 8, 12, 16, 20]);
 
 type Status = "idle" | "starting" | "running" | "error";
 
+const GESTURE_LABELS: Record<Gesture, string> = {
+  sword: "剑指",
+  fist: "握拳",
+  palm: "张掌",
+  pinch: "捏合",
+  unknown: "未识别",
+};
+
 export default function App() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -30,6 +41,9 @@ export default function App() {
   const [error, setError] = useState("");
   const [fps, setFps] = useState(0);
   const [hasHand, setHasHand] = useState(false);
+  const [gesture, setGesture] = useState<Gesture>("unknown");
+  const handStateRef = useRef<HandState>({ ...EMPTY_HAND_STATE });
+  const lastGestureRef = useRef<Gesture>("unknown");
 
   const stop = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
@@ -44,9 +58,12 @@ export default function App() {
     if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     lastVideoTimeRef.current = -1;
+    handStateRef.current = { ...EMPTY_HAND_STATE };
+    lastGestureRef.current = "unknown";
     setStatus("idle");
     setFps(0);
     setHasHand(false);
+    setGesture("unknown");
   }, []);
 
   // 组件卸载时释放摄像头和模型
@@ -175,8 +192,19 @@ export default function App() {
           setHasHand(Boolean(hand));
 
           if (hand) {
+            const state = buildHandState(hand);
+            handStateRef.current = state;
+            if (state.gesture !== lastGestureRef.current) {
+              lastGestureRef.current = state.gesture;
+              setGesture(state.gesture);
+            }
             draw(hand);
           } else {
+            handStateRef.current = { ...EMPTY_HAND_STATE };
+            if (lastGestureRef.current !== "unknown") {
+              lastGestureRef.current = "unknown";
+              setGesture("unknown");
+            }
             const ctx = canvas.getContext("2d");
             if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
           }
@@ -215,6 +243,7 @@ export default function App() {
         <div className="video-frame">
           <video ref={videoRef} className="video" playsInline muted />
           <canvas ref={canvasRef} className="overlay" />
+          <FlyingSwordScene handState={handStateRef} />
 
           {status !== "running" && (
             <div className="placeholder">
@@ -253,6 +282,9 @@ export default function App() {
             <span className={`badge ${hasHand ? "badge-on" : ""}`}>
               {hasHand ? "检测到手" : "未检测到手"}
             </span>
+            <span className="badge">
+              手势 {running ? GESTURE_LABELS[gesture] : "—"}
+            </span>
           </div>
 
           {running ? (
@@ -272,7 +304,7 @@ export default function App() {
         </div>
 
         <p className="footnote">
-          下一步：把食指指尖的坐标映射到飞剑，用「剑指 / 捏合」驱动剑阵。
+          规则版 MVP：飞剑跟随食指指尖，握拳收剑；下一步接入训练好的手势分类器。
         </p>
       </main>
     </div>

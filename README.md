@@ -8,7 +8,8 @@
 
 - [x] 前端工程（Vite + React + TypeScript）
 - [x] 摄像头预览 + MediaPipe 21 点手部关键点实时叠加
-- [ ] 剑阵渲染与手势映射（规则版 MVP）
+- [x] 3D 飞剑跟随食指指尖、法阵圆环、发光拖尾（规则版 MVP）
+- [ ] 数据采集模式与手势数据集
 - [ ] 手势分类模型训练（MLP / 1D-CNN / GRU）
 - [ ] 后端推理服务与前后端联调
 - [ ] 对比实验、失败案例分析、报告与演示视频
@@ -43,6 +44,7 @@ npm run dev
 | 层 | 选型 |
 |---|---|
 | 前端 | Vite + React + TypeScript |
+| 3D 渲染 | Three.js（程序化飞剑、法阵、拖尾） |
 | 手部关键点 | MediaPipe Tasks Vision（HandLandmarker，本地 wasm + 模型） |
 | 后端（计划） | FastAPI + WebSocket |
 | 模型（计划） | PyTorch：MLP / 1D-CNN / GRU 对比 |

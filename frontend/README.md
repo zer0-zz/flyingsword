@@ -30,9 +30,30 @@ npm run dev
 - 摄像头预览（镜像显示）
 - MediaPipe HandLandmarker 实时推理
 - 21 个手部关键点 + 连接线绘制
-- 食指指尖高亮（后续飞剑跟随点）
+- Three.js 3D 飞剑跟随食指指尖（平滑跟随、朝向运动方向）
+- 旋转法阵、发光拖尾、捏合增亮、握拳收剑
+- 规则手势提示（剑指 / 握拳 / 张掌 / 捏合，后续替换为训练模型）
 - FPS、手部检测状态显示
 - GPU 初始化失败时自动回退 CPU
+
+## 调试钩子
+
+浏览器控制台里可以检查 3D 场景状态，或注入一只假手做测试：
+
+```js
+window.__flyingsword.getState();
+
+window.__flyingsword.setHand({
+  present: true,
+  tipX: 0.3,
+  tipY: 0.4,
+  centerX: 0.5,
+  centerY: 0.5,
+  gesture: "sword",
+});
+
+window.__flyingsword.setHand(null);
+```
 
 ## 常见问题
 
