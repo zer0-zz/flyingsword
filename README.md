@@ -16,7 +16,6 @@
 - [x] 手势数据集：HaGRIDv2 四类 21 点关键点子集（11200 条，按受试者划分，见 `data/hagridv2_gestures/`）
 - [x] 四类手势 MLP 训练、离线评估与规则对比
 - [x] FastAPI 推理服务与前后端联调（模拟输入）
-- [ ] 真实摄像头测试与置信度阈值校准
 - [ ] 对比实验、失败案例分析、报告与演示视频
 
 ## 手势数据集
@@ -53,7 +52,7 @@ flyingsword/
 │   ├── scripts/copy-wasm.mjs # 安装时复制 MediaPipe wasm
 │   ├── src/App.tsx           # 摄像头 + 关键点 + 界面
 │   ├── src/CapturePanel.tsx  # 数据采集模式：录制/导出关键点片段
-│   └── src/game/FlyingSwordScene.tsx # 四象剑阵 / 物理 / 相机 / 特效
+│   └── src/game/components/  # TheSwordArray 四象剑阵组件（Scene / SwordSwarm / LotusFormation 等）
 ├── data/
 │   └── hagridv2_gestures/    # HaGRIDv2 四类手势关键点子集、许可与数据卡片
 ├── scripts/                  # 数据集构建、训练与评估
@@ -112,7 +111,7 @@ npm run dev
 | 层 | 选型 |
 |---|---|
 | 前端 | Vite + React + TypeScript |
-| 3D 渲染 | Three.js + 后处理（UnrealBloom）+ BufferGeometryUtils |
+| 3D 渲染 | Three.js + React Three Fiber + 后处理（postprocessing Bloom） |
 | 手部关键点 | MediaPipe Tasks Vision（HandLandmarker，本地 wasm + 模型） |
 | 手势数据 | HaGRIDv2 官方 21 点手部关键点标注（四类子集，见 `data/`） |
 | 后端 | FastAPI + WebSocket |
