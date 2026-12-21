@@ -217,8 +217,18 @@
 
 .badges {
   display: flex;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.recognition-mode {
+  border: 1px solid #345561;
+  border-radius: 8px;
+  padding: 7px 10px;
+  background: #08141c;
+  color: #cfe6ef;
+  font-size: 14px;
 }
 
 .badge {

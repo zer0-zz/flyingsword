@@ -9,6 +9,7 @@ import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
 import "./App.css";
 import { FlyingSwordScene } from "./game/FlyingSwordScene";
 import { buildHandState } from "./game/gestureRules";
+import { connectGestureModel, type Connection } from "./game/gestureClient";
 import { CapturePanel, type CaptureHandle } from "./CapturePanel";
 import {
   EMPTY_HAND_STATE,
@@ -31,6 +32,12 @@ const HAND_CONNECTIONS: [number, number][] = [
 const FINGER_TIPS = new Set([4, 8, 12, 16, 20]);
 
 type Status = "idle" | "starting" | "running" | "error";
+const MIN_CONFIDENCE = 0.8;
+const MODEL_STATUS: Record<Connection, string> = {
+  connecting: "连接中 · 规则识别",
+  online: "MLP 已连接",
+  offline: "模型离线 · 规则识别",
+};
 
 const GESTURE_LABELS: Record<Gesture, string> = {
   sword: "剑指",
@@ -97,6 +104,7 @@ export default function App() {
   const lastVideoTimeRef = useRef(-1);
   const fpsRef = useRef({ frames: 0, since: 0 });
   const captureRef = useRef<CaptureHandle>(null);
+  const clientRef = useRef<ReturnType<typeof connectGestureModel> | null>(null);
 
   const playAreaRef = useRef<HTMLDivElement>(null);
   const pipRef = useRef<HTMLDivElement>(null);
@@ -107,12 +115,14 @@ export default function App() {
   const [fps, setFps] = useState(0);
   const [hasHand, setHasHand] = useState(false);
   const [gesture, setGesture] = useState<Gesture>("unknown");
+  const [useModel, setUseModel] = useState(true);
+  const [connection, setConnection] = useState<Connection>("connecting");
+  const [confidence, setConfidence] = useState<number | null>(null);
   const [pipPos, setPipPos] = useState<{ x: number; y: number } | null>(null);
   const [formation, setFormation] = useState<Formation>("lotus");
 
   const handStateRef = useRef<HandState>({ ...EMPTY_HAND_STATE });
   const formationRef = useRef<Formation>("lotus");
-  const lastGestureRef = useRef<Gesture>("unknown");
   const pendingGestureRef = useRef<{ gesture: Gesture; since: number }>({
     gesture: "unknown",
     since: 0,
@@ -125,6 +135,49 @@ export default function App() {
 
   const currentFormation =
     FORMATIONS.find((item) => item.id === formation) ?? FORMATIONS[0];
+
+  const resetGesture = useCallback(() => {
+    pendingGestureRef.current = { gesture: "unknown", since: 0 };
+    lastAutoGestureRef.current = "unknown";
+    handStateRef.current.gesture = "unknown";
+    setGesture("unknown");
+    setConfidence(null);
+  }, []);
+
+  const applyGesture = useCallback((next: Gesture, score: number | null) => {
+    if (!handStateRef.current.present) return;
+    const detected = score !== null && score < MIN_CONFIDENCE ? "unknown" : next;
+    handStateRef.current.gesture = detected;
+    setGesture(detected);
+    setConfidence(score);
+
+    const now = performance.now();
+    const pending = pendingGestureRef.current;
+    if (detected !== pending.gesture) {
+      pendingGestureRef.current = { gesture: detected, since: now };
+      return;
+    }
+    const mapped = FORMATION_BY_GESTURE[detected];
+    if (mapped && now - pending.since >= 250 && detected !== lastAutoGestureRef.current) {
+      lastAutoGestureRef.current = detected;
+      setFormation(mapped);
+    }
+  }, []);
+
+  const running = status === "running";
+  useEffect(() => {
+    if (!running || !useModel) return;
+    const client = connectGestureModel((next) => {
+      setConnection(next);
+      resetGesture();
+    }, applyGesture);
+    clientRef.current = client;
+    return () => {
+      client.close();
+      clientRef.current = null;
+      resetGesture();
+    };
+  }, [running, useModel, resetGesture, applyGesture]);
 
   const stop = useCallback(() => {
     captureRef.current?.finish();
@@ -141,14 +194,11 @@ export default function App() {
 
     lastVideoTimeRef.current = -1;
     handStateRef.current = { ...EMPTY_HAND_STATE };
-    lastGestureRef.current = "unknown";
-    pendingGestureRef.current = { gesture: "unknown", since: 0 };
-    lastAutoGestureRef.current = "unknown";
+    resetGesture();
     setStatus("idle");
     setFps(0);
     setHasHand(false);
-    setGesture("unknown");
-  }, []);
+  }, [resetGesture]);
 
   // 组件卸载时释放摄像头和模型
   useEffect(() => () => stop(), [stop]);
@@ -292,38 +342,19 @@ export default function App() {
           if (hand) {
             captureRef.current?.record(hand, now);
             const state = buildHandState(hand);
-            handStateRef.current = state;
-            if (state.gesture !== lastGestureRef.current) {
-              lastGestureRef.current = state.gesture;
-              setGesture(state.gesture);
-            }
-
-            // 0.25 秒防抖后按手势切换剑阵（参考原版逻辑）
-            const pending = pendingGestureRef.current;
-            if (state.gesture !== pending.gesture) {
-              pendingGestureRef.current = {
-                gesture: state.gesture,
-                since: now,
-              };
-            } else if (
-              now - pending.since > 250 &&
-              state.gesture !== lastAutoGestureRef.current
-            ) {
-              const mapped = FORMATION_BY_GESTURE[state.gesture];
-              if (mapped) {
-                lastAutoGestureRef.current = state.gesture;
-                setFormation(mapped);
-              }
+            // Track the fingertip locally even while a model prediction is in flight.
+            const previousGesture = handStateRef.current.gesture;
+            handStateRef.current = { ...state, gesture: previousGesture };
+            if (!clientRef.current?.submit(hand)) {
+              applyGesture(state.gesture, null);
             }
 
             draw(hand);
           } else {
-            handStateRef.current = { ...EMPTY_HAND_STATE };
-            pendingGestureRef.current = { gesture: "unknown", since: 0 };
-            lastAutoGestureRef.current = "unknown";
-            if (lastGestureRef.current !== "unknown") {
-              lastGestureRef.current = "unknown";
-              setGesture("unknown");
+            if (handStateRef.current.present) {
+              clientRef.current?.clearHand();
+              handStateRef.current = { ...EMPTY_HAND_STATE };
+              resetGesture();
             }
             const ctx = canvas.getContext("2d");
             if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -340,7 +371,7 @@ export default function App() {
       setStatus("error");
       setError(e instanceof Error ? e.message : String(e));
     }
-  }, [draw, status, stop]);
+  }, [draw, status, stop, applyGesture, resetGesture]);
 
   // 窗口缩放时把摄像头小窗拉回场景内
   useEffect(() => {
@@ -409,8 +440,6 @@ export default function App() {
     }
   };
 
-  const running = status === "running";
-
   return (
     <div className="app">
       <header className="hero">
@@ -422,7 +451,7 @@ export default function App() {
           </div>
         </div>
         <p className="hint-line">
-          MediaPipe Hands · 摄像头画面仅在本地处理，不上传
+          摄像头画面留在浏览器，MLP 模式仅向本地服务发送手部关键点
         </p>
       </header>
 
@@ -529,8 +558,18 @@ export default function App() {
 
         <div className="toolbar">
           <div className="badges">
+            <select
+              className="recognition-mode"
+              aria-label="识别模式"
+              value={useModel ? "mlp" : "rules"}
+              onChange={(event) => setUseModel(event.target.value === "mlp")}
+            >
+              <option value="mlp">MLP 模型</option>
+              <option value="rules">本地规则</option>
+            </select>
             <span className={`badge ${running ? "badge-on" : ""}`}>
-              {running ? "运行中" : status === "starting" ? "启动中" : "未启动"}
+              {running && useModel ? MODEL_STATUS[connection] :
+                running ? "规则识别" : status === "starting" ? "启动中" : "未启动"}
             </span>
             <span className="badge">FPS {running ? fps : 0}</span>
             <span className={`badge ${hasHand ? "badge-on" : ""}`}>
@@ -538,6 +577,7 @@ export default function App() {
             </span>
             <span className="badge">
               手势 {running ? GESTURE_LABELS[gesture] : "—"}
+              {confidence !== null && ` · ${Math.round(confidence * 100)}%`}
             </span>
           </div>
 
@@ -560,8 +600,8 @@ export default function App() {
         <CapturePanel ref={captureRef} running={running} hasHand={hasHand} />
 
         <p className="footnote">
-          规则版手势映射：剑指 / 握拳 / 张掌 / 结印 分别对应游龙 / 护盾 / 莲花 / 大庚。
-          摄像头小窗可拖动，后续接入训练好的手势分类器。
+          剑指、握拳、张掌、结印分别对应游龙、护盾、莲花、大庚。保持手势 0.25 秒切阵。
+          {useModel && "MLP 置信度低于 80% 时保持当前剑阵。"}
         </p>
       </main>
     </div>
