@@ -1,10 +1,4 @@
-export type Gesture =
-  | "sword"
-  | "fist"
-  | "palm"
-  | "pinch"
-  | "rock"
-  | "unknown";
+export type Gesture = "sword" | "fist" | "palm" | "rock" | "unknown";
 
 export type Formation = "dragon" | "shield" | "lotus" | "dageng";
 export type FormationRef = { current: Formation };
@@ -14,7 +8,7 @@ export type HandState = {
   /** 食指指尖，归一化坐标（未镜像，0..1） */
   tipX: number;
   tipY: number;
-  /** 手心（21 点平均），归一化坐标 */
+  /** 手心（手腕与中指根部中点），归一化坐标 */
   centerX: number;
   centerY: number;
   gesture: Gesture;

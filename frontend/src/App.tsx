@@ -13,6 +13,7 @@ import { HandController } from "./game/components/HandController";
 import { buildHandState } from "./game/gestureRules";
 import { connectGestureModel, type Connection } from "./game/gestureClient";
 import { CapturePanel, type CaptureHandle } from "./CapturePanel";
+import { GestureGuide } from "./GestureGuide";
 import {
   EMPTY_HAND_STATE,
   type Formation,
@@ -45,7 +46,6 @@ const GESTURE_LABELS: Record<Gesture, string> = {
   sword: "剑指",
   fist: "握拳",
   palm: "张掌",
-  pinch: "捏合",
   rock: "结印",
   unknown: "未识别",
 };
@@ -87,7 +87,6 @@ const FORMATION_BY_GESTURE: Partial<Record<Gesture, Formation>> = {
   fist: "shield",
   palm: "lotus",
   rock: "dageng",
-  pinch: "dragon",
 };
 
 type DragState = {
@@ -252,7 +251,11 @@ export default function App() {
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 1280, height: 720, facingMode: "user" },
+        video: {
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          facingMode: "user",
+        },
         audio: false,
       });
       streamRef.current = stream;
@@ -456,6 +459,8 @@ export default function App() {
           摄像头画面留在浏览器，MLP 模式仅向本地服务发送手部关键点
         </p>
       </header>
+
+      <GestureGuide />
 
       <main className="stage">
         <div className="play-area" ref={playAreaRef}>
