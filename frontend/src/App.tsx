@@ -7,7 +7,9 @@ import {
 } from "react";
 import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
 import "./App.css";
-import { FlyingSwordScene } from "./game/FlyingSwordScene";
+import { Canvas } from "@react-three/fiber";
+import { Scene } from "./game/components/Scene";
+import { HandController } from "./game/components/HandController";
 import { buildHandState } from "./game/gestureRules";
 import { CapturePanel, type CaptureHandle } from "./CapturePanel";
 import {
@@ -429,10 +431,19 @@ export default function App() {
       <main className="stage">
         <div className="play-area" ref={playAreaRef}>
           <div className="game-frame">
-            <FlyingSwordScene
-              handState={handStateRef}
-              formation={formationRef}
-            />
+            <div className="sword-layer">
+              <Canvas
+                camera={{ position: [0, 3, 35], fov: 60 }}
+                dpr={[1, 2]}
+                gl={{ antialias: false, alpha: true }}
+              >
+                <Scene />
+                <HandController
+                  handState={handStateRef}
+                  formation={formationRef}
+                />
+              </Canvas>
+            </div>
 
             <div className="formation-tabs">
               {FORMATIONS.map((item) => (
