@@ -14,8 +14,9 @@
 - [x] 手势 0.25 秒防抖切换剑阵（剑指 / 握拳 / 张掌 / 结印），也可点击左上角手动切换
 - [x] 数据采集模式（CapturePanel：录制 21 点关键点片段并按标签导出 JSON）
 - [x] 手势数据集：HaGRIDv2 四类 21 点关键点子集（11200 条，按受试者划分，见 `data/hagridv2_gestures/`）
-- [ ] 手势分类模型训练（MLP / 1D-CNN / GRU）
-- [ ] 后端推理服务与前后端联调
+- [x] 四类手势 MLP 训练、离线评估与规则对比
+- [x] FastAPI 推理服务与前后端联调（模拟输入）
+- [ ] 真实摄像头测试与置信度阈值校准
 - [ ] 对比实验、失败案例分析、报告与演示视频
 
 ## 手势数据集
@@ -55,13 +56,44 @@ flyingsword/
 │   └── src/game/FlyingSwordScene.tsx # 四象剑阵 / 物理 / 相机 / 特效
 ├── data/
 │   └── hagridv2_gestures/    # HaGRIDv2 四类手势关键点子集、许可与数据卡片
-├── scripts/                  # 数据集构建脚本（build_hagrid_gesture_dataset.py）
-├── backend/                  # 待建：FastAPI 推理服务与训练脚本
+├── scripts/                  # 数据集构建、训练与评估
+├── artifacts/gesture_mlp/    # TorchScript 模型与评估结果
+├── backend/                  # FastAPI 本地推理服务
 ├── docs/                     # 待建：报告、图表
 └── README.md
 ```
 
-## 快速开始（前端）
+## 本地运行（Windows PowerShell）
+
+在仓库根目录使用 Python 3.13 和 Node.js 24。首次安装和构建运行以下命令。
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+```
+
+如果缺少 `artifacts/gesture_mlp/gesture_mlp.pt`，先运行
+`.\.venv\Scripts\python.exe scripts/train_gesture_mlp.py`。
+用 `.\.venv\Scripts\python.exe scripts/evaluate_gesture_mlp.py` 复核测试集。
+
+启动游戏和推理服务。
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+打开 http://127.0.0.1:8000/ ，选「MLP 模型」并启动摄像头。看到「MLP 已连接」
+后保持双指剑指、握拳、张掌或结印 0.25 秒。低于 80% 置信度时保持当前剑阵。
+模型只训练了这四类，其他动作可能被高置信度误判。可选择「本地规则」作对照。
+服务断线时自动使用规则并每 2 秒重连。按 Ctrl+C 停止服务。
+
+`GET /health` 检查服务状态。`/ws/gesture` 接收包含 `landmarks` 的 JSON，
+值为未镜像的 21 对图像坐标 `[x,y]`，返回 `gesture` 和 `confidence`。
+归一化已包含在模型中。重新训练后重启服务，修改前端后重新构建。
+
+## 前端开发
 
 ```bash
 cd frontend
@@ -83,8 +115,8 @@ npm run dev
 | 3D 渲染 | Three.js + 后处理（UnrealBloom）+ BufferGeometryUtils |
 | 手部关键点 | MediaPipe Tasks Vision（HandLandmarker，本地 wasm + 模型） |
 | 手势数据 | HaGRIDv2 官方 21 点手部关键点标注（四类子集，见 `data/`） |
-| 后端（计划） | FastAPI + WebSocket |
-| 模型（计划） | PyTorch：MLP / 1D-CNN / GRU 对比 |
+| 后端 | FastAPI + WebSocket |
+| 模型 | PyTorch MLP，导出为 TorchScript |
 
 ## 说明
 
