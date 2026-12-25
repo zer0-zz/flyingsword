@@ -231,3 +231,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Desktop build resources (allow desktop/build despite Python template's build/)
+!desktop/build/
+!desktop/build/**

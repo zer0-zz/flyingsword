@@ -6,6 +6,7 @@ python -m PyInstaller `
   --clean `
   --onedir `
   --name flyingsword-backend `
+  --icon build/icon.ico `
   --distpath backend-dist `
   --workpath backend-build `
   --specpath . `

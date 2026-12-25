@@ -131,6 +131,7 @@ function createWindow(port) {
     minHeight: 700,
     backgroundColor: "#04070c",
     title: "flyingsword · 手势飞剑",
+    icon: path.join(__dirname, "assets", "icon.png"),
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
