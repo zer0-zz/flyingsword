@@ -8,10 +8,9 @@ import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { makeShieldOrb, makeSwordAura } from "./swordEffects";
 import { createLotusHalo } from "./lotusHalo";
 import {
-  fitSwordToSwarm,
   makeSwordGeometry,
   makeSwordMaterial,
 } from "./swordAppearance";
@@ -67,22 +66,37 @@ varying vec2 vUv;
 uniform float uTime;
 uniform float uOpacity;
 
+float line(float d, float width, float pixel) {
+  return 1. - smoothstep(width, width + pixel, abs(d));
+}
 void main() {
-  vec2 center = vec2(0.5, 0.5);
-  float dist = distance(vUv, center);
-
-  float ring1 = smoothstep(0.48, 0.485, dist) - smoothstep(0.49, 0.495, dist);
-  float ring2 = smoothstep(0.42, 0.425, dist) - smoothstep(0.43, 0.435, dist);
-
-  float angle = atan(vUv.y - 0.5, vUv.x - 0.5);
-  float runes = sin(angle * 10.0 + uTime) * 0.5 + 0.5;
-  float runeRing =
-    smoothstep(0.35, 0.45, dist) * runes * smoothstep(0.45, 0.35, dist);
-
-  vec3 color = vec3(1.0, 0.9, 0.4);
-  float alpha = (ring1 + ring2 + runeRing * 0.3) * uOpacity;
-
-  gl_FragColor = vec4(color, alpha);
+  vec2 p = 2.*vUv-1.;
+  float r = length(p);
+  float pixel = max(.001, fwidth(r));
+  float a = atan(p.y,p.x);
+  float rings = line(r-.93,.007,pixel) + line(r-.89,.002,pixel)
+    + line(r-.76,.005,pixel) + line(r-.72,.002,pixel)
+    + line(r-.48,.005,pixel) + line(r-.31,.004,pixel) + line(r-.23,.009,pixel);
+  // Eight interlocking spear points and a counter-rotating inner seal.
+  float sector = mod(a+.392699, .785398)-.392699;
+  vec2 cell = r*vec2(cos(sector),abs(sin(sector)));
+  float spear = line(cell.y+.39*cell.x-.38,.006,pixel)*step(.28,cell.x);
+  spear += line(cell.y,.003,pixel)*smoothstep(.27,.55,r);
+  float inner = mod(a-uTime*.27+.785398,1.570796)-.785398;
+  float seal = line(r*cos(inner)-.357,.006,pixel)+line(r*cos(.785398-abs(inner))-.357,.004,pixel);
+  float node = abs(cell.x-.59)+cell.y;
+  float jewel = line(node-.068,.005,pixel)+exp(-node*43.);
+  float id = (a+uTime*.19)*48./6.283185;
+  vec2 glyph = vec2((fract(id+.5)-.5)*.108,r-.825);
+  glyph.x *= mix(-1.,1.,mod(floor(id+.5),2.));
+  float strokes = min(abs(glyph.x+.024),abs(glyph.y-.52*glyph.x));
+  strokes = min(strokes,abs(abs(glyph.y)+.55*glyph.x-.029));
+  float runes = line(strokes,.003,pixel)*step(max(abs(glyph.x)*1.27,abs(glyph.y)),.045);
+  float glow = .24*exp(-abs(r-.83)*11.)+.37*exp(-r*3.)+.24*exp(-node*9.);
+  vec3 gold = vec3(1.24,.83,.04);
+  vec3 light = gold*(rings+spear+seal+jewel+runes+glow);
+  light += vec3(1.,.84,.37)*exp(-abs(r-.23)*32.)*(.65+.3*sin(3.*uTime));
+  gl_FragColor = vec4(light, uOpacity*(1.-smoothstep(.96,1.,r)));
 }
 `;
 
@@ -184,19 +198,7 @@ export function FlyingSwordScene({
     scene.add(particles);
 
     // ---------- 青金飞剑（新剑体 + Shader） ----------
-    const swordFront = makeSwordGeometry();
-    const swordBack = swordFront.clone().scale(1, 1, -1);
-    const mergedSword = mergeGeometries([swordFront, swordBack]);
-    let swordGeometry: THREE.BufferGeometry;
-    if (mergedSword) {
-      swordFront.dispose();
-      swordBack.dispose();
-      swordGeometry = mergedSword;
-    } else {
-      swordBack.dispose();
-      swordGeometry = swordFront;
-    }
-    swordGeometry.applyMatrix4(fitSwordToSwarm(swordGeometry));
+    const swordGeometry = makeSwordGeometry();
     const swordMaterial = makeSwordMaterial();
     const swords = new THREE.InstancedMesh(
       swordGeometry,
@@ -206,6 +208,10 @@ export function FlyingSwordScene({
     swords.frustumCulled = false;
     swords.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(swords);
+    const aura = makeSwordAura();
+    const ribbons = [aura.attach(swords)];
+    const shieldOrb = makeShieldOrb(CONFIG.shieldRadius * CONFIG.shieldSizeScale * 0.72);
+    scene.add(shieldOrb);
 
     const positions: THREE.Vector3[] = [];
     const velocities: THREE.Vector3[] = [];
@@ -235,7 +241,7 @@ export function FlyingSwordScene({
     const LOTUS_TAU = Math.PI * 2;
     const lotusTiers = [
       {
-        count: 18,
+        count: 64,
         radius: 5.65,
         length: 1.36,
         width: 1.46,
@@ -244,7 +250,7 @@ export function FlyingSwordScene({
         period: -30,
       },
       {
-        count: 24,
+        count: 48,
         radius: 3.5,
         length: 0.96,
         width: 0.95,
@@ -253,8 +259,8 @@ export function FlyingSwordScene({
         period: 20,
       },
       {
-        count: 18,
-        radius: 3.46,
+        count: 32,
+        radius: 2.25,
         length: 0.57,
         width: 0.71,
         depth: 0.62,
@@ -268,7 +274,7 @@ export function FlyingSwordScene({
     const lotusHalo = createLotusHalo();
     lotusGroup.add(lotusHalo.mesh);
     const lotusWheel = new THREE.Group();
-    lotusWheel.scale.x = 1.27;
+    lotusWheel.scale.x = 1.04;
     lotusGroup.add(lotusWheel);
     const lotusMeshes: Array<{
       mesh: THREE.InstancedMesh;
@@ -285,7 +291,7 @@ export function FlyingSwordScene({
       for (let i = 0; i < tier.count; i++) {
         const variation = Math.sin(i * 2.4 + tier.offset);
         const angle =
-          tier.offset + (i * LOTUS_TAU) / tier.count + 0.023 * variation;
+          tier.offset + (i * LOTUS_TAU) / tier.count + 0.004 * variation;
         const radius = tier.radius + 0.16 * Math.sin(i * 1.72);
         lotusPose.position.set(
           radius * Math.cos(angle),
@@ -293,19 +299,21 @@ export function FlyingSwordScene({
           tier.depth + 0.22 * variation,
         );
         lotusPose.rotation.set(
+          -Math.PI / 2,
           0,
-          0,
-          angle - Math.PI / 2 + variation * 0.035,
+          angle - Math.PI / 2 + variation * 0.012,
+          "ZXY",
         );
         lotusPose.scale.set(
           tier.width * (1 + 0.12 * variation),
-          tier.length * (1 + 0.22 * variation),
           1,
+          tier.length * (1 + 0.065 * variation),
         );
         lotusPose.updateMatrix();
         mesh.setMatrixAt(i, lotusPose.matrix);
       }
       mesh.instanceMatrix.needsUpdate = true;
+      ribbons.push(aura.attach(mesh));
       lotusWheel.add(mesh);
       lotusMeshes.push({ mesh, period: tier.period });
     }
@@ -332,8 +340,8 @@ export function FlyingSwordScene({
       uniforms: magicUniforms,
     });
     const magicCircle = new THREE.Mesh(magicGeometry, magicMaterial);
-    magicCircle.rotation.x = -Math.PI / 2;
-    magicCircle.scale.set(40, 40, 1);
+    magicCircle.rotation.x = -Math.PI / 2 - 0.32;
+    magicCircle.scale.set(49, 49, 1);
     magicCircle.visible = false;
     scene.add(magicCircle);
     let magicOpacity = 0;
@@ -369,9 +377,9 @@ export function FlyingSwordScene({
     composer.addPass(new RenderPass(scene, camera));
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(1, 1),
-      0.5,
-      0.4,
-      0.2,
+      0.105,
+      0.35,
+      0.46,
     );
     composer.addPass(bloomPass);
 
@@ -468,6 +476,7 @@ export function FlyingSwordScene({
         const hs = overrideHand ?? handState.current;
         const present = hs.present;
         const mode = formation.current;
+        const previewDragon = mode === "dragon" && !present;
         const isLotus = mode === "lotus";
         const useCenter = mode === "shield" || mode === "lotus";
         const px = useCenter ? hs.centerX : hs.tipX;
@@ -490,6 +499,15 @@ export function FlyingSwordScene({
           currentTarget.set(0, 0, 0);
         }
 
+        aura.material.uniforms.time.value = elapsed;
+        aura.material.uniforms.dragon.value = mode === "dragon" ? 1 : 0;
+        shieldOrb.visible = mode === "shield";
+        if (shieldOrb.visible) {
+          shieldOrb.position.copy(currentTarget);
+          shieldOrb.material.uniforms.time.value = elapsed;
+          shieldOrb.scale.setScalar(1 + 0.014 * Math.sin(elapsed * 2.4));
+        }
+
         // 游龙轨迹：真实手部样本 + 沿最后方向的预测延伸
         if (present && mode === "dragon") {
           const last = pathHistory[0];
@@ -506,9 +524,12 @@ export function FlyingSwordScene({
             pathHistory.pop();
             pathHistory.unshift(newPoint);
           }
-        } else if (!present) {
-          pathHistory.pop();
-          pathHistory.unshift(new THREE.Vector3(0, 0, 0));
+        } else if (previewDragon) {
+          for (let i = 0; i < pathHistory.length; i++) {
+            const t = elapsed * 0.58 - (i / pathHistory.length) * 4.8;
+            pathHistory[i].set(13 * Math.sin(t), 6 * Math.sin(2 * t), 4 * Math.cos(t));
+          }
+          currentTarget.copy(pathHistory[0]);
         }
 
         if (isLotus) {
@@ -554,9 +575,11 @@ export function FlyingSwordScene({
           wasLotus = false;
           lotusStart = null;
           swords.visible = true;
+          swords.count = previewDragon ? 96 : SWORD_COUNT;
+          ribbons[0].count = swords.count;
           lotusGroup.visible = false;
           const shieldScale =
-            mode === "shield" && present
+            mode === "shield"
               ? CONFIG.shieldSizeScale
               : 1;
 
@@ -564,7 +587,18 @@ export function FlyingSwordScene({
           const pos = positions[i];
           const vel = velocities[i];
 
-          if (mode === "shield" && present) {
+          // 待机游龙沿曲线排成剑流，按轨迹切线定向。
+          if (previewDragon) {
+            const progress = (i % swords.count) / swords.count;
+            const index = Math.floor(progress * (pathHistory.length - 1));
+            targetPoint.copy(pathHistory[index]);
+            const radius = 2.35 * Math.sqrt(progress);
+            targetPoint.x += radius * Math.cos(i * 2.4 + elapsed);
+            targetPoint.y += radius * Math.sin(i * 2.4 + elapsed);
+            targetPoint.z += radius * Math.cos(i * 1.7);
+            pos.lerp(targetPoint, 1 - Math.exp(-7 * delta));
+            vel.subVectors(pathHistory[index], pathHistory[index + 1]).setLength(8);
+          } else if (mode === "shield") {
             // 护盾：斐波那契球壳
             const phi = Math.acos(
               1 - (2 * (i + 0.5)) / SWORD_COUNT,
@@ -599,7 +633,7 @@ export function FlyingSwordScene({
             targetPoint.x += Math.sin(elapsed * 3 + i) * 0.2 * shieldScale;
             targetPoint.y +=
               Math.cos(elapsed * 3 + i * 0.7) * 0.2 * shieldScale;
-          } else if (mode === "dageng" && present) {
+          } else if (mode === "dageng") {
             // 大庚：主剑 + 十层反向旋转的圆柱剑阵
             if (i === 0) {
               targetPoint.set(
@@ -687,54 +721,56 @@ export function FlyingSwordScene({
             }
           }
 
-          // ---------- 到达行为 + 转向力 ----------
-          const distance = targetPoint.distanceTo(pos) / shieldScale;
-          let speed =
-            mode === "shield" ? CONFIG.sprintSpeed : CONFIG.maxSpeed;
-          if (distance > 4) speed = CONFIG.sprintSpeed;
-          else if (distance < 1) speed = distance * CONFIG.maxSpeed;
-          speed *= shieldScale;
+          if (!previewDragon) {
+            // ---------- 到达行为 + 转向力 ----------
+            const distance = targetPoint.distanceTo(pos) / shieldScale;
+            let speed =
+              mode === "shield" ? CONFIG.sprintSpeed : CONFIG.maxSpeed;
+            if (distance > 4) speed = CONFIG.sprintSpeed;
+            else if (distance < 1) speed = distance * CONFIG.maxSpeed;
+            speed *= shieldScale;
 
-          desired.copy(targetPoint).sub(pos);
-          const desiredLength = desired.length();
-          if (desiredLength > 0) {
-            desired.normalize();
-            if (distance < 10) {
-              desired.multiplyScalar(speed * (distance / 10));
-            } else {
-              desired.multiplyScalar(speed);
+            desired.copy(targetPoint).sub(pos);
+            const desiredLength = desired.length();
+            if (desiredLength > 0) {
+              desired.normalize();
+              if (distance < 10) {
+                desired.multiplyScalar(speed * (distance / 10));
+              } else {
+                desired.multiplyScalar(speed);
+              }
             }
-          }
 
-          steer.copy(desired).sub(vel);
-          const steerFactor = mode === "shield" ? 3 : 1;
-          const maxSteer =
-            CONFIG.steerForce * delta * steerFactor * shieldScale;
-          if (steer.length() > maxSteer) {
-            steer.setLength(maxSteer);
-          }
-          vel.add(steer);
-
-          // 与前一把剑的分离力
-          if (i > 0 && mode !== "shield") {
-            diff.copy(pos).sub(positions[i - 1]);
-            const separation = diff.length();
-            if (
-              separation < CONFIG.separationDist &&
-              separation > 0.01
-            ) {
-              diff
-                .normalize()
-                .multiplyScalar(CONFIG.separationForce * delta);
-              vel.add(diff);
+            steer.copy(desired).sub(vel);
+            const steerFactor = mode === "shield" ? 3 : 1;
+            const maxSteer =
+              CONFIG.steerForce * delta * steerFactor * shieldScale;
+            if (steer.length() > maxSteer) {
+              steer.setLength(maxSteer);
             }
-          }
+            vel.add(steer);
 
-          pos.addScaledVector(vel, delta);
+            // 与前一把剑的分离力
+            if (i > 0 && mode !== "shield") {
+              diff.copy(pos).sub(positions[i - 1]);
+              const separation = diff.length();
+              if (
+                separation < CONFIG.separationDist &&
+                separation > 0.01
+              ) {
+                diff
+                  .normalize()
+                  .multiplyScalar(CONFIG.separationForce * delta);
+                vel.add(diff);
+              }
+            }
+
+            pos.addScaledVector(vel, delta);
+          }
 
           // ---------- 朝向 ----------
           dummy.position.copy(pos);
-          if (mode === "shield" && present) {
+          if (mode === "shield") {
             if (vel.length() > 0.1) {
               lookTarget.copy(pos).addScaledVector(vel, 1 / vel.length());
             } else {
@@ -742,7 +778,7 @@ export function FlyingSwordScene({
               tangent.set(-rel.z, 0, rel.x).normalize();
               lookTarget.copy(pos).add(tangent);
             }
-          } else if (mode === "dageng" && present) {
+          } else if (mode === "dageng") {
             lookTarget.copy(pos);
             lookTarget.y -= 1;
           } else {
@@ -757,7 +793,7 @@ export function FlyingSwordScene({
 
           // ---------- 缩放 ----------
           let targetScale = 1;
-          if (mode === "dageng" && present) {
+          if (mode === "dageng") {
             targetScale = i === 0 ? 6 : 1.5;
           }
           const scaleFactor = 1 - Math.exp(-1.2 * delta);
@@ -799,14 +835,15 @@ export function FlyingSwordScene({
         const formationCenterZ = sumZ / SWORD_COUNT;
         const formationSize = Math.max(maxX - minX, maxY - minY) || 10;
         let framingSize = formationSize;
-        if (mode === "lotus") framingSize = 10;
-        else if (mode === "shield" && present) {
-          framingSize = formationSize / CONFIG.shieldSizeScale;
+        if (previewDragon) framingSize = 15;
+        else if (mode === "lotus") framingSize = 10;
+        else if (mode === "shield") {
+          framingSize = Math.max(42, formationSize / CONFIG.shieldSizeScale);
         }
         const targetZoom = THREE.MathUtils.clamp(
           framingSize * 1.2 + 18,
           22,
-          mode === "dageng" ? 55 : 75,
+          mode === "dageng" ? 74 : 75,
         );
 
         const smooth = 1 - Math.exp(-1.2 * delta);
@@ -814,7 +851,7 @@ export function FlyingSwordScene({
 
         if (mode === "lotus") {
           followPoint.set(0, 0, 0);
-        } else if (present) {
+        } else if (present || mode !== "dragon") {
           followPoint.set(
             formationCenterX,
             formationCenterY,
@@ -849,7 +886,7 @@ export function FlyingSwordScene({
         // ---------- 大庚法阵 ----------
         magicOpacity = THREE.MathUtils.lerp(
           magicOpacity,
-          mode === "dageng" && present ? 1 : 0,
+          mode === "dageng" ? 1 : 0,
           smooth,
         );
         magicUniforms.uTime.value = elapsed;
@@ -874,7 +911,7 @@ export function FlyingSwordScene({
         const flashThreshold = 0.7 - lightningIntensity * 0.3;
         const flash =
           Math.sin(elapsed * flashSpeed) > flashThreshold;
-        lightning.visible = flash && present;
+        lightning.visible = flash && mode === "dageng";
         if (lightning.visible) {
           const count = Math.floor(30 + lightningIntensity * 70);
           const maxDistance = 5 + lightningIntensity * 20;
@@ -950,6 +987,11 @@ export function FlyingSwordScene({
         delete debugWindow.__flyingsword;
       }
 
+      for (const ribbon of ribbons) ribbon.dispose();
+      aura.geometry.dispose();
+      aura.material.dispose();
+      shieldOrb.geometry.dispose();
+      shieldOrb.material.dispose();
       swords.dispose();
       swordGeometry.dispose();
       swordMaterial.dispose();
