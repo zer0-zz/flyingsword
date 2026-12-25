@@ -59,6 +59,7 @@ flyingsword/
 ├── artifacts/gesture_mlp/    # TorchScript 模型与评估结果
 ├── artifacts/gesture_comparison/ # MLP、SVM、CNN 和规则基线统一测试结果
 ├── backend/                  # FastAPI 本地推理服务
+├── desktop/                  # Electron 桌面版与 PyInstaller 后端打包脚本
 ├── docs/                     # 待建：报告、图表
 └── README.md
 ```
@@ -117,6 +118,24 @@ npm run dev
 > 摄像头 API 要求 `localhost` 或 HTTPS；直接双击 `index.html` 不行。
 
 启动后可在页面下方的手势采集面板填写匿名编号、选择标签，录制并导出 21 点关键点片段。
+
+## 桌面版（Windows）
+
+仓库还提供基于 Electron + PyInstaller 的 Windows 桌面版，打包后的 `.exe` 会内置 FastAPI 后端、三个模型和前端页面，不需要手动启动浏览器或命令行服务。
+
+```powershell
+cd desktop
+npm install
+npm run build:backend   # PyInstaller 打包 backend/ 与模型、前端静态文件
+npm run build           # electron-builder 生成 NSIS 安装包
+```
+
+输出：
+
+- 免安装目录：`desktop/dist/win-unpacked/flyingsword.exe`
+- 安装包：`desktop/dist/flyingsword Setup 1.0.0.exe`
+
+详细说明见 [`desktop/README.md`](desktop/README.md)。
 
 ## 技术栈
 

@@ -1,6 +1,13 @@
 # Local gesture recordings
 /data/raw/*.json
 
+# Desktop packaging outputs
+desktop/node_modules/
+desktop/dist/
+desktop/backend-dist/
+desktop/backend-build/
+desktop/*.spec
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

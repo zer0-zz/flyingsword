@@ -1,0 +1,53 @@
+{
+  "name": "flyingsword-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Desktop shell for flyingsword gesture-controlled flying sword game",
+  "author": "flyingsword team",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build:backend": "powershell -ExecutionPolicy Bypass -File build_backend.ps1",
+    "build:dir": "electron-builder --win dir -c.electronDist=node_modules/electron/dist",
+    "build": "electron-builder --win nsis -c.electronDist=node_modules/electron/dist"
+  },
+  "devDependencies": {
+    "electron": "^37.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.flyingsword.desktop",
+    "productName": "flyingsword",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "backend-dist/flyingsword-backend",
+        "to": "backend"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}
