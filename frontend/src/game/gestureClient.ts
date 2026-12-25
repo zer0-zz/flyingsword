@@ -2,9 +2,11 @@ import type { Gesture } from "./types";
 
 type Point = { x: number; y: number };
 export type Connection = "connecting" | "online" | "offline";
+export type ModelId = "mlp" | "svm" | "cnn";
 const MODEL_LABELS = new Set(["sword", "fist", "palm", "rock", "unknown"]);
 
 export function connectGestureModel(
+  model: ModelId,
   onStatus: (status: Connection) => void,
   onPrediction: (gesture: Gesture, confidence: number) => void,
 ) {
@@ -29,7 +31,9 @@ export function connectGestureModel(
 
   function connect() {
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const current = new WebSocket(`${protocol}//${window.location.host}/ws/gesture`);
+    const current = new WebSocket(
+      `${protocol}//${window.location.host}/ws/gesture?model=${model}`,
+    );
     socket = current;
     deadline = window.setTimeout(disconnect, 3000);
     current.onopen = () => {

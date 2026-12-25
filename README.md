@@ -14,7 +14,7 @@
 - [x] 手势 0.25 秒防抖切换剑阵（剑指 / 握拳 / 张掌 / 结印），也可点击左上角手动切换
 - [x] 数据采集模式（CapturePanel：录制 21 点关键点片段并按标签导出 JSON）
 - [x] 手势数据集：HaGRIDv2 四类 21 点关键点子集（11200 条，按受试者划分，见 `data/hagridv2_gestures/`）
-- [x] 四类手势 MLP 训练、离线评估与规则对比
+- [x] MLP、RBF-SVM、1D-CNN 训练，以及规则基线对比
 - [x] FastAPI 推理服务与前后端联调（模拟输入）
 - [ ] 对比实验、失败案例分析、报告与演示视频
 
@@ -57,6 +57,7 @@ flyingsword/
 │   └── hagridv2_gestures/    # HaGRIDv2 四类手势关键点子集、许可与数据卡片
 ├── scripts/                  # 数据集构建、训练与评估
 ├── artifacts/gesture_mlp/    # TorchScript 模型与评估结果
+├── artifacts/gesture_comparison/ # MLP、SVM、CNN 和规则基线统一测试结果
 ├── backend/                  # FastAPI 本地推理服务
 ├── docs/                     # 待建：报告、图表
 └── README.md
@@ -73,6 +74,15 @@ npm --prefix frontend ci
 npm --prefix frontend run build
 ```
 
+训练并比较 MLP、RBF-SVM 和 1D-CNN。
+
+```powershell
+.\.venv\Scripts\python.exe scripts/train_gesture_comparison.py
+```
+
+SVM 参数和 CNN 轮次根据验证集宏平均 F1 选择。评估报告及可复用模型保存在
+`artifacts/gesture_comparison/`，最终测试集仅用于报告，不参与选参。
+
 如果缺少 `artifacts/gesture_mlp/gesture_mlp.pt`，先运行
 `.\.venv\Scripts\python.exe scripts/train_gesture_mlp.py`。
 用 `.\.venv\Scripts\python.exe scripts/evaluate_gesture_mlp.py` 复核测试集。
@@ -83,13 +93,15 @@ npm --prefix frontend run build
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-打开 http://127.0.0.1:8000/ ，选「MLP 模型」并启动摄像头。看到「MLP 已连接」
-后保持双指剑指、握拳、张掌或结印 0.25 秒。低于 80% 置信度时保持当前剑阵。
-模型只训练了这四类，其他动作可能被高置信度误判。可选择「本地规则」作对照。
+打开 http://127.0.0.1:8000/ 后，可从识别模式菜单选择 MLP、RBF-SVM、1D-CNN
+或本地规则。前三种模型由 FastAPI 提供。保持双指剑指、握拳、张掌或结印
+0.25 秒即可切阵。模型置信度低于 80% 时保持当前剑阵。模型只训练了这四类，
+其他动作可能被高置信度误判。
 服务断线时自动使用规则并每 2 秒重连。按 Ctrl+C 停止服务。
 
-`GET /health` 检查服务状态。`/ws/gesture` 接收包含 `landmarks` 的 JSON，
-值为未镜像的 21 对图像坐标 `[x,y]`，返回 `gesture` 和 `confidence`。
+`GET /health` 检查服务状态。`/ws/gesture?model=mlp` 接收包含 `landmarks` 的 JSON，
+将 `model` 设为 `mlp`、`svm` 或 `cnn` 即可指定模型。
+坐标值为未镜像的 21 对图像坐标 `[x,y]`，返回 `gesture` 和 `confidence`。
 归一化已包含在模型中。重新训练后重启服务，修改前端后重新构建。
 
 ## 前端开发

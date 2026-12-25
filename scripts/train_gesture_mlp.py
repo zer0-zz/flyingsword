@@ -52,6 +52,17 @@ def load_data(directory):
     return splits
 
 
+def normalize_landmarks(points: torch.Tensor) -> torch.Tensor:
+    """Align each [21, 2] hand so wrist -> middle MCP maps to (0, -1)."""
+    centered = points.float() - points[:, :1].float()
+    axis = centered[:, 9:10]
+    scale_squared = axis.square().sum(dim=2).clamp_min(1e-12)
+    x, y = centered.unbind(dim=2)
+    dx, dy = axis.unbind(dim=2)
+    aligned = torch.stack((-dy * x + dx * y, -dx * x - dy * y), dim=2)
+    return aligned / scale_squared.unsqueeze(2)
+
+
 class GestureMLP(nn.Module):
     def __init__(self):
         super().__init__()
@@ -65,16 +76,7 @@ class GestureMLP(nn.Module):
         )
 
     def forward(self, points: torch.Tensor) -> torch.Tensor:
-        # Input [batch, 21, 2] in image coordinates. Keep preprocessing in the export.
-        centered = points.float() - points[:, :1].float()
-        axis = centered[:, 9:10]
-        scale_squared = axis.square().sum(dim=2).clamp_min(1e-12)
-        # Rotate wrist -> middle MCP to (0, -1) and scale to unit length.
-        x, y = centered.unbind(dim=2)
-        dx, dy = axis.unbind(dim=2)
-        aligned = torch.stack((-dy * x + dx * y, -dx * x - dy * y), dim=2)
-        normalized = aligned / scale_squared.unsqueeze(2)
-        return self.network(normalized.flatten(1))
+        return self.network(normalize_landmarks(points).flatten(1))
 
 
 def rule_prediction(hand):
