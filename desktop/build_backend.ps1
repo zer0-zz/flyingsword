@@ -1,7 +1,8 @@
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $MyInvocation.MyCommand.Path)
+$Python = if ($env:FLYINGSWORD_PYTHON) { $env:FLYINGSWORD_PYTHON } else { "python" }
 
-python -m PyInstaller `
+& $Python -m PyInstaller `
   --noconfirm `
   --clean `
   --onedir `

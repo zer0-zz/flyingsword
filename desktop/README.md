@@ -49,5 +49,5 @@ npm start
 ## 输出位置
 
 - 免安装目录：`desktop/dist/win-unpacked/flyingsword.exe`
-- 安装包：`desktop/dist/flyingsword Setup 1.0.0.exe`（NSIS 生成后）
+- 安装包：`desktop/dist/flyingsword Setup 1.1.0.exe`（NSIS 生成后）
 - 后端打包目录：`desktop/backend-dist/flyingsword-backend/`

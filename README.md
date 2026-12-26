@@ -133,7 +133,7 @@ npm run build           # electron-builder 生成 NSIS 安装包
 输出：
 
 - 免安装目录：`desktop/dist/win-unpacked/flyingsword.exe`
-- 安装包：`desktop/dist/flyingsword Setup 1.0.0.exe`
+- 安装包：`desktop/dist/flyingsword Setup 1.1.0.exe`
 
 详细说明见 [`desktop/README.md`](desktop/README.md)。
 
