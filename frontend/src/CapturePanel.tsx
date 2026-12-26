@@ -65,6 +65,7 @@ export function CapturePanel({ ref, running, hasHand }: Props) {
   const [count, setCount] = useState(0);
   const [clip, setClip] = useState<Clip | null>(null);
   const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const active = useRef<{ start: number; clip: Clip } | null>(null);
   const participantId = participant.trim();
@@ -140,12 +141,24 @@ export function CapturePanel({ ref, running, hasHand }: Props) {
   return (
     <section className="capture" aria-label="手势采集">
       <div className="capture-heading">
-        <h2>手势采集</h2>
+        <button
+          type="button"
+          className="capture-toggle"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <h2>手势采集</h2>
+          <span className="capture-caret" aria-hidden="true">
+            {open ? "−" : "+"}
+          </span>
+        </button>
         <span className={recording ? "recording" : ""}>
           {recording && (hasHand ? "● 录制中 · " : "● 等待手部入镜 · ")}
           {count} 有效帧
         </span>
       </div>
+      {open && (
+        <>
       <div className="capture-controls">
         <label>
           参与者编号
@@ -184,6 +197,8 @@ export function CapturePanel({ ref, running, hasHand }: Props) {
           participant && !validId ? "编号请使用字母、数字、下划线或短横线。" :
           message || "启动摄像头，填写匿名编号并选择手势。每段仅保存关键点和标注信息。"}
       </p>
+        </>
+      )}
     </section>
   );
 }

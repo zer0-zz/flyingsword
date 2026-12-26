@@ -40,11 +40,6 @@ const FINGER_TIPS = new Set([4, 8, 12, 16, 20]);
 
 type Status = "idle" | "starting" | "running" | "error";
 const MIN_CONFIDENCE = 0.8;
-const MODEL_LABELS: Record<ModelId, string> = {
-  mlp: "MLP",
-  svm: "RBF-SVM",
-  cnn: "1D-CNN",
-};
 
 const GESTURE_LABELS: Record<Gesture, string> = {
   sword: "剑指",
@@ -577,7 +572,7 @@ export default function App() {
         </div>
 
         <div className="toolbar">
-          <div className="badges">
+          <div className="toolbar-row">
             <select
               className="recognition-mode"
               aria-label="识别模式"
@@ -589,13 +584,32 @@ export default function App() {
               <option value="cnn">1D-CNN</option>
               <option value="rules">本地规则</option>
             </select>
-            <span className={`badge ${running ? "badge-on" : ""}`}>
+            <span
+              className={`badge ${running && (model === "rules" || connection === "online") ? "badge-on" : ""}`}
+            >
               {running && model !== "rules" ?
-                connection === "online" ? `${MODEL_LABELS[model]} 已连接` :
-                  connection === "offline" ? `${MODEL_LABELS[model]} 离线 · 规则识别` :
-                    `${MODEL_LABELS[model]} 连接中` :
+                connection === "online" ? "已连接" :
+                  connection === "offline" ? "离线 · 规则识别" :
+                    "连接中" :
                 running ? "规则识别" : status === "starting" ? "启动中" : "未启动"}
             </span>
+            {running ? (
+              <button type="button" className="button button-stop" onClick={stop}>
+                停止
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="button"
+                onClick={start}
+                disabled={status === "starting"}
+              >
+                {status === "starting" ? "启动中…" : "启动摄像头"}
+              </button>
+            )}
+          </div>
+
+          <div className="toolbar-row toolbar-metrics">
             <span className="badge">FPS {running ? fps : 0}</span>
             <span className={`badge ${hasHand ? "badge-on" : ""}`}>
               {hasHand ? "检测到手" : "未检测到手"}
@@ -605,21 +619,6 @@ export default function App() {
               {confidence !== null && ` · ${Math.round(confidence * 100)}%`}
             </span>
           </div>
-
-          {running ? (
-            <button type="button" className="button button-stop" onClick={stop}>
-              停止摄像头
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="button"
-              onClick={start}
-              disabled={status === "starting"}
-            >
-              {status === "starting" ? "启动中…" : "启动摄像头"}
-            </button>
-          )}
         </div>
 
         <CapturePanel ref={captureRef} running={running} hasHand={hasHand} />
