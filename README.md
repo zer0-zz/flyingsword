@@ -8,15 +8,20 @@
 
 - [x] 前端工程（Vite + React + TypeScript）
 - [x] 摄像头预览 + MediaPipe 21 点手部关键点实时叠加
-- [x] 500 柄飞剑（桌面）/ 300（移动端），青金剑 Shader，四象剑阵：游龙 / 护盾 / 莲花 / 大庚
-- [x] 莲花三层剑轮 + 程序化法阵光晕；护盾 1.5 倍；速度/转向/分离力物理；相机自动缩放
+- [x] 500 柄飞剑（桌面）/ 300（移动端），双剑种（青竹剑 / 白玉剑），四象剑阵：游龙 / 护盾 / 莲花 / 大庚
+- [x] 莲花剑轮 / 白玉放射剑阵 + 程序化法阵光晕；护盾 1.5 倍；速度/转向/分离力物理；相机自动缩放
 - [x] 星空/灵气粒子、大庚法阵与雷电、Bloom 泛光
 - [x] 手势 0.25 秒防抖切换剑阵（剑指 / 握拳 / 张掌 / 结印），也可点击左上角手动切换
+- [x] 全屏沉浸式界面、手势示例面板、可折叠数据采集面板
 - [x] 数据采集模式（CapturePanel：录制 21 点关键点片段并按标签导出 JSON）
 - [x] 手势数据集：HaGRIDv2 四类 21 点关键点子集（11200 条，按受试者划分，见 `data/hagridv2_gestures/`）
-- [x] MLP、RBF-SVM、1D-CNN 训练，以及规则基线对比
-- [x] FastAPI 推理服务与前后端联调（模拟输入）
-- [ ] 对比实验、失败案例分析、报告与演示视频
+- [x] 四类手势模型训练：MLP、RBF-SVM、1D-CNN
+- [x] 对比实验：MLP / RBF-SVM / 1D-CNN 与规则基线统一测试（`artifacts/gesture_comparison/metrics.json`）
+- [x] FastAPI 推理服务与前后端联调
+- [x] Windows 桌面版（Electron + PyInstaller，版本 1.1.0）
+- [x] 失败案例分析与报告图表整理（`docs/failure_analysis.md`、`docs/figures/`、`docs/data/analysis_summary.json`）
+- [x] 项目报告 PDF（`docs/flyingsword_report.pdf`，正文 5 页 + 附录 2 页，含封面）
+- [ ] 3–5 分钟演示视频（方案与逐字稿见 `docs/video_script.md`）
 
 ## 手势数据集
 
@@ -60,7 +65,7 @@ flyingsword/
 ├── artifacts/gesture_comparison/ # MLP、SVM、CNN 和规则基线统一测试结果
 ├── backend/                  # FastAPI 本地推理服务
 ├── desktop/                  # Electron 桌面版与 PyInstaller 后端打包脚本
-├── docs/                     # 待建：报告、图表
+├── docs/                     # 项目报告 PDF、失败案例分析、图表、演示视频稿与生成脚本
 └── README.md
 ```
 
