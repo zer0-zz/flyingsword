@@ -121,7 +121,7 @@ export function LotusFormation({ positions, velocities, swarm, swarmToBlade, onS
       });
       if (!transforms.length) return;
       positions.forEach((position, i) => {
-        position.set(0, 3 * i / positions.length, 0).applyMatrix4(transforms[i % transforms.length]);
+        position.set(0, 0, 2.4 * i / positions.length - 0.3).applyMatrix4(transforms[i % transforms.length]);
         velocities[i].setScalar(0);
       });
     };

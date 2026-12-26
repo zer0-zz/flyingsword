@@ -68,12 +68,16 @@ export function CameraController() {
 
     // === 2. 计算目标缩放距离 ===
 
-    const framingSize = gestureMode === 'SHIELD' && isTracking
-      ? formationSize / CONFIG.shieldSizeScale : formationSize;
+    const previewDragon = gestureMode === 'DRAGON' && !isTracking;
+    let framingSize = formationSize;
+    if (previewDragon) framingSize = 15;
+    else if (gestureMode === 'SHIELD') {
+      framingSize = Math.max(42, formationSize / CONFIG.shieldSizeScale);
+    }
     const targetZoom = THREE.MathUtils.clamp(
       framingSize * 1.2 + 18,
       22,
-      gestureMode === 'DAGENG' ? 55 : 75
+      gestureMode === 'DAGENG' ? 74 : 75
     );
 
     smoothZoom.current = THREE.MathUtils.lerp(
@@ -84,7 +88,7 @@ export function CameraController() {
 
     // === 3. 计算跟随目标 ===
     let followPoint: THREE.Vector3;
-    if (isTracking || gestureMode === 'LOTUS') {
+    if (isTracking || gestureMode !== 'DRAGON') {
       // 跟随剑阵中心，而不是手指位置
       followPoint = formationCenter.clone();
     } else {

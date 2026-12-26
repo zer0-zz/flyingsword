@@ -457,7 +457,11 @@ export default function App() {
     <div className="app">
       <header className="hero">
         <div className="brand">
-          <span className="brand-mark">剑</span>
+          <img
+            className="brand-mark"
+            src={`${import.meta.env.BASE_URL}app-icon.png`}
+            alt="flyingsword 图标"
+          />
           <div>
             <h1>flyingsword</h1>
             <p className="subtitle">手势飞剑 · 四象剑阵演示</p>

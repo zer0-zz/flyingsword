@@ -213,17 +213,16 @@ export function Scene({ onOpeningComplete = () => {} }: { onOpeningComplete?: ()
       {/* 核心组件 */}
       <CameraController />
       <SwordSwarm onOpeningComplete={onOpeningComplete} />
-      {/* ShieldOrb 已移除 - 只保留飞剑阵型 */}
       <DivineLightning />
       <MagicCircle />
 
       {/* 后处理 */}
       <EffectComposer>
         <Bloom
-          luminanceThreshold={0.1}
-          luminanceSmoothing={0.4}
-          intensity={2.0}
-          radius={0.6}
+          luminanceThreshold={0.46}
+          luminanceSmoothing={0.2}
+          intensity={0.55}
+          radius={0.35}
           mipmapBlur
         />
       </EffectComposer>

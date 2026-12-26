@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useHandStore, CONFIG } from '../store';
 import { LotusFormation } from './LotusFormation';
-import { fitSwordToSwarm, makeSwordGeometry, makeSwordMaterial } from './SwordAppearance';
+import { makeSwordGeometry, makeSwordMaterial } from './SwordAppearance';
+import { makeShieldOrb, makeSwordAura } from './swordEffects';
 
 
 // 简化版 Simplex Noise
@@ -28,7 +28,9 @@ declare global {
 export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete?: () => void }) {
   const showingWheel = useHandStore(state => state.gestureMode === 'LOTUS');
   const meshRef = useRef<THREE.InstancedMesh>(null);
+  const auraMeshRef = useRef<THREE.InstancedMesh | null>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
+  const origin = useMemo(() => new THREE.Vector3(), []);
   const openingComplete = useRef(false);
 
   // 物理状态
@@ -54,18 +56,14 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
     window.swordPositions = positions.current;
   }
 
-  const { geometry, swarmToBlade } = useMemo(() => {
-    const front = makeSwordGeometry();
-    const back = front.clone().scale(1, 1, -1);
-    const sword = mergeGeometries([front, back])!;
-    front.dispose();
-    back.dispose();
-
-    const fit = fitSwordToSwarm(sword);
-    sword.applyMatrix4(fit);
-    return { geometry: sword, swarmToBlade: fit.invert() };
-  }, []);
+  const geometry = useMemo(() => makeSwordGeometry(), []);
+  const swarmToBlade = useMemo(() => new THREE.Matrix4(), []);
   const material = useMemo(() => makeSwordMaterial(), []);
+  const aura = useMemo(() => makeSwordAura(), []);
+  const shieldOrb = useMemo(
+    () => makeShieldOrb(CONFIG.shieldRadius * CONFIG.shieldSizeScale * 0.72),
+    [],
+  );
   useLayoutEffect(() => {
     const mesh = meshRef.current!;
     const pose = new THREE.Object3D();
@@ -78,35 +76,74 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
       mesh.setMatrixAt(index, pose.matrix);
     });
     mesh.instanceMatrix.needsUpdate = true;
-  }, []);
+    const auraMesh = aura.attach(mesh);
+    auraMeshRef.current = auraMesh;
+    return () => {
+      mesh.remove(auraMesh);
+      auraMesh.dispose();
+      auraMeshRef.current = null;
+    };
+  }, [aura]);
   useEffect(() => () => {
     geometry.dispose();
     material.dispose();
-  }, [geometry, material]);
+    aura.geometry.dispose();
+    aura.material.dispose();
+    shieldOrb.geometry.dispose();
+    shieldOrb.material.dispose();
+  }, [geometry, material, aura, shieldOrb]);
 
   useFrame(({ clock }) => {
     if (!meshRef.current) return;
     const time = clock.getElapsedTime();
     material.uniforms.animationTime.value = time;
+
+    const state = useHandStore.getState();
+    const targetPosition = state.targetPosition;
+    const isTracking = state.isTracking;
+    const gestureMode = state.gestureMode;
+    const pathHistory = state.pathHistory;
+    const extendPath = state.extendPath;
+    const previewDragon = gestureMode === 'DRAGON' && !isTracking;
+
+    aura.material.uniforms.time.value = time;
+    aura.material.uniforms.dragon.value = gestureMode === 'DRAGON' ? 1 : 0;
+
+    shieldOrb.visible = gestureMode === 'SHIELD' && !showingWheel;
+    if (shieldOrb.visible) {
+      if (isTracking) {
+        shieldOrb.position.copy(targetPosition);
+      } else {
+        shieldOrb.position.copy(origin.set(0, 0, 0));
+      }
+      shieldOrb.material.uniforms.time.value = time;
+      shieldOrb.scale.setScalar(1 + 0.014 * Math.sin(time * 2.4));
+    }
+
     if (showingWheel) return;
     meshRef.current.visible = true;
+    meshRef.current.count = previewDragon ? 96 : CONFIG.swordCount;
+    if (auraMeshRef.current) auraMeshRef.current.count = meshRef.current.count;
 
-    const targetPosition = useHandStore.getState().targetPosition;
-    const isTracking = useHandStore.getState().isTracking;
-    const gestureMode = useHandStore.getState().gestureMode;
-    const shieldScale = gestureMode === 'SHIELD' && isTracking ? CONFIG.shieldSizeScale : 1;
-    const pathHistory = useHandStore.getState().pathHistory;
-    const extendPath = useHandStore.getState().extendPath;
-
+    const shieldScale = gestureMode === 'SHIELD' ? CONFIG.shieldSizeScale : 1;
     const delta = 1 / 60;
 
-    // 未跟踪时以原点为目标
+    // 未跟踪时以原点为目标；“游龙”待机时沿曲线展示剑流
     let currentTarget = targetPosition;
     if (!isTracking) {
-      currentTarget = new THREE.Vector3(0, 0, 0);
-      // 仍然更新历史路径，防止切换时跳变
-      pathHistory.pop();
-      pathHistory.unshift(currentTarget.clone());
+      origin.set(0, 0, 0);
+      currentTarget = origin;
+      if (previewDragon) {
+        for (let i = 0; i < pathHistory.length; i++) {
+          const t = time * 0.58 - (i / pathHistory.length) * 4.8;
+          pathHistory[i].set(
+            13 * Math.sin(t),
+            6 * Math.sin(2 * t),
+            4 * Math.cos(t),
+          );
+        }
+        currentTarget = pathHistory[0];
+      }
     } else if (gestureMode === 'DRAGON') {
       extendPath();
     }
@@ -117,7 +154,20 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
       const vel = velocities.current[i];
       const target = new THREE.Vector3();
 
-      if (gestureMode === 'SHIELD' && isTracking) {
+      if (previewDragon) {
+        // 待机游龙：沿曲线排成剑流，按轨迹切线定向
+        const count = meshRef.current.count;
+        const progress = (i % count) / count;
+        const index = Math.floor(progress * (pathHistory.length - 1));
+        const nextIndex = Math.min(index + 1, pathHistory.length - 1);
+        target.copy(pathHistory[index]);
+        const radius = 2.35 * Math.sqrt(progress);
+        target.x += radius * Math.cos(i * 2.4 + time);
+        target.y += radius * Math.sin(i * 2.4 + time);
+        target.z += radius * Math.cos(i * 1.7);
+        pos.lerp(target, 1 - Math.exp(-7 * delta));
+        vel.subVectors(pathHistory[index], pathHistory[nextIndex]).setLength(8);
+      } else if (gestureMode === 'SHIELD') {
         // ============ 护盾模式：球形轨道 ============
         // 使用斐波那契球面均匀分布
         const phi = Math.acos(1 - (2 * (i + 0.5)) / CONFIG.swordCount);
@@ -149,7 +199,7 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
         // 添加微小波动
         target.x += Math.sin(time * 3 + i) * 0.2 * shieldScale;
         target.y += Math.cos(time * 3 + i * 0.7) * 0.2 * shieldScale;
-      } else if (gestureMode === 'DAGENG' && isTracking) {
+      } else if (gestureMode === 'DAGENG') {
         // ============ 大庚剑阵 ============
 
         // 特殊处理：第0号剑作为【镇派主剑】
@@ -225,59 +275,61 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
         }
       }
 
-      // 动态速度（护盾模式下速度更快以快速就位）
-      const distance = target.distanceTo(pos) / shieldScale;
-      let speed =
-        gestureMode === 'SHIELD' ? CONFIG.sprintSpeed : CONFIG.maxSpeed;
-      if (distance > 4) speed = CONFIG.sprintSpeed;
-      else if (distance < 1) speed = distance * CONFIG.maxSpeed;
-      speed *= shieldScale;
+      if (!previewDragon) {
+        // 动态速度（护盾模式下速度更快以快速就位）
+        const distance = target.distanceTo(pos) / shieldScale;
+        let speed =
+          gestureMode === 'SHIELD' ? CONFIG.sprintSpeed : CONFIG.maxSpeed;
+        if (distance > 4) speed = CONFIG.sprintSpeed;
+        else if (distance < 1) speed = distance * CONFIG.maxSpeed;
+        speed *= shieldScale;
 
-      // 计算转向力
-      const desired = target.sub(pos);
-      const d = desired.length();
+        // 计算转向力
+        const desired = target.sub(pos);
+        const d = desired.length();
 
-      if (d > 0) {
-        desired.normalize();
-        // 靠近目标时减速（到达行为）
-        if (distance < 10) {
-          desired.multiplyScalar(speed * (distance / 10));
-        } else {
-          desired.multiplyScalar(speed);
+        if (d > 0) {
+          desired.normalize();
+          // 靠近目标时减速（到达行为）
+          if (distance < 10) {
+            desired.multiplyScalar(speed * (distance / 10));
+          } else {
+            desired.multiplyScalar(speed);
+          }
         }
-      }
 
-      const steer = desired.sub(vel);
-      // 护盾模式下需要更强的控制力
-      const steerFactor =
-        gestureMode === 'SHIELD' ? 3 : 1;
-      steer.clampLength(0, CONFIG.steerForce * delta * steerFactor * shieldScale);
+        const steer = desired.sub(vel);
+        // 护盾模式下需要更强的控制力
+        const steerFactor =
+          gestureMode === 'SHIELD' ? 3 : 1;
+        steer.clampLength(0, CONFIG.steerForce * delta * steerFactor * shieldScale);
 
-      vel.add(steer);
+        vel.add(steer);
 
-      // 护盾模式下禁用分离力
-      if (
-        i > 0 &&
-        gestureMode !== 'SHIELD'
-      ) {
-        const prev = positions.current[i - 1];
-        const diff = pos.clone().sub(prev);
-        const d = diff.length();
-        if (d < CONFIG.separationDist && d > 0.01) {
-          diff.normalize().multiplyScalar(CONFIG.separationForce * delta);
-          vel.add(diff);
+        // 护盾模式下禁用分离力
+        if (
+          i > 0 &&
+          gestureMode !== 'SHIELD'
+        ) {
+          const prev = positions.current[i - 1];
+          const diff = pos.clone().sub(prev);
+          const d = diff.length();
+          if (d < CONFIG.separationDist && d > 0.01) {
+            diff.normalize().multiplyScalar(CONFIG.separationForce * delta);
+            vel.add(diff);
+          }
         }
-      }
 
-      // 更新位置
-      pos.add(vel.clone().multiplyScalar(delta));
+        // 更新位置
+        pos.add(vel.clone().multiplyScalar(delta));
+      }
 
       // 更新矩阵
       dummy.position.copy(pos);
 
       // 朝向：护盾模式下沿切线方向环绕，游龙模式下指向速度方向
       let lookTarget: THREE.Vector3;
-      if (gestureMode === 'SHIELD' && isTracking) {
+      if (gestureMode === 'SHIELD') {
         // 护盾模式：直接使用当前速度方向作为剑的朝向
         // 速度向量代表了剑的实际运动方向
         if (vel.length() > 0.1) {
@@ -289,7 +341,7 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
           const tangent = new THREE.Vector3(-relPos.z, 0, relPos.x).normalize();
           lookTarget = pos.clone().add(tangent);
         }
-      } else if (gestureMode === 'DAGENG' && isTracking) {
+      } else if (gestureMode === 'DAGENG') {
         // 大庚剑阵：剑尖垂直向下，仿佛随时落下
         lookTarget = pos.clone().add(new THREE.Vector3(0, -1, 0));
       } else {
@@ -302,7 +354,7 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
       // 大庚模式下剑体变大，增加压迫感（平滑过渡）
       // 2秒过渡：大约 0.02 的 lerp 速度 (60fps)
       let targetScale = 1;
-      if (gestureMode === 'DAGENG' && isTracking) {
+      if (gestureMode === 'DAGENG') {
         if (i === 0) targetScale = 6; // 主剑巨大化
         else targetScale = 1.5; // 普通剑 1.5倍
       }
@@ -334,6 +386,7 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
       <instancedMesh ref={meshRef} args={[geometry, undefined, CONFIG.swordCount]} frustumCulled={false}>
         <primitive attach="material" object={material} />
       </instancedMesh>
+      <primitive object={shieldOrb} />
       {showingWheel && <LotusFormation positions={positions.current} velocities={velocities.current}
         swarm={meshRef} swarmToBlade={swarmToBlade} onSettled={() => {
           if (openingComplete.current) return;

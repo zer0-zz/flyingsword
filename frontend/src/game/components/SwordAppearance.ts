@@ -1,60 +1,79 @@
-import * as THREE from 'three';
+import * as THREE from "three";
 
-// Maps the shared +Y blade to the original swarm's +Z axes and bounds.
-export function fitSwordToSwarm(geometry: THREE.BufferGeometry) {
-  geometry.computeBoundingBox();
-  const bounds = geometry.boundingBox!;
-  const size = bounds.getSize(new THREE.Vector3());
-  const center = bounds.getCenter(new THREE.Vector3());
-  return new THREE.Matrix4().makeTranslation(0, 0, 0.65)
-    .multiply(new THREE.Matrix4().makeScale(0.5 / size.x, 0.24 / size.z, 3.2 / size.y))
-    .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2))
-    .multiply(new THREE.Matrix4().makeTranslation(-center.x, -center.y, -center.z));
-}
-
-// Local +Y points from the grip towards the tip. UV.x runs from -1 to 1
-// across the blade, so its bright edges follow the taper down to a point.
+// Local +Z points along the flight path. Keep the original pivot and reach.
 export function makeSwordGeometry() {
-  const positions: number[] = [], uvs: number[] = [], surfaces: number[] = [], indices: number[] = [];
-  function vertex(x: number, y: number, z: number, u: number, surface: number) {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const surfaces: number[] = [];
+  const indices: number[] = [];
+
+  function vertex(x: number, y: number, z: number, u: number, part: number) {
     positions.push(x, y, z);
-    uvs.push(u, y);
-    surfaces.push(surface);
-    return positions.length / 3 - 1;
+    uvs.push(u, z);
+    surfaces.push(part);
   }
-  const sections = [[0, 0.075], [0.18, 0.13], [0.31, 0.105], [2.35, 0.18], [2.82, 0.13], [3.55, 0]];
-  for (const [y, halfWidth] of sections) {
-    for (const u of [-1, 0, 1]) vertex(u * halfWidth, y, (1 - Math.abs(u)) * halfWidth * 0.55, u, 0);
-  }
-  for (let row = 0; row < sections.length - 1; row++) {
-    for (let side = 0; side < 2; side++) {
-      const a = row * 3 + side;
-      indices.push(a, a + 1, a + 3, a + 1, a + 4, a + 3);
+
+  // Join adjacent cross sections, including the duplicated seam of each ring.
+  function connectRows(start: number, rows: number, stride: number) {
+    for (let row = 0; row < rows - 1; row++) {
+      for (let column = 0; column < stride - 1; column++) {
+        const a = start + row * stride + column;
+        const b = a + stride;
+        indices.push(a, a + 1, b, b, a + 1, b + 1);
+      }
     }
   }
-  // Inlaid grip, stepped collar, pommel, and upswept quillons.
-  function diamond(x: number, y: number, w: number, h: number, surface: number) {
-    const start = vertex(x, y - h, 0.01, 0, surface);
-    vertex(x + w, y, 0.02, 1, surface);
-    vertex(x, y + h, 0.01, 0, surface);
-    vertex(x - w, y, 0.02, -1, surface);
-    vertex(x, y, 0.07, 0, surface);
-    for (let side = 0; side < 4; side++) indices.push(start + side, start + (side + 1) % 4, start + 4);
+
+  // Fluted blade with a raised bamboo spine, recessed channels and a fine edge.
+  const sections = [
+    [-0.16, 0.074], [-0.10, 0.067], [-0.06, 0.104], [0, 0.105],
+    [1.47, 0.082], [1.91, 0.069], [2.04, 0.058], [2.15, 0.034], [2.25, 0],
+  ];
+  const profile = [
+    [-1, 0], [-0.83, 0.14], [-0.66, 0.18], [-0.39, 0.11], [-0.26, 0.26],
+    [0, 0.36], [0.26, 0.26], [0.39, 0.11], [0.66, 0.18], [0.83, 0.14], [1, 0],
+  ];
+  for (const face of [-1, 1]) {
+    const start = surfaces.length;
+    for (const [z, width] of sections) {
+      for (const [u, height] of profile) {
+        vertex(-face * u * width, face * height * width, z, u, 0);
+      }
+    }
+    connectRows(start, sections.length, profile.length);
   }
-  diamond(0, -0.31, 0.066, 0.35, 2);
-  for (let wrap = 0; wrap < 4; wrap++) diamond(0, -0.18 - wrap * 0.09, 0.058, 0.022, 1);
-  diamond(0, -0.61, 0.082, 0.095, 1);
-  for (const sign of [-1, 1]) {
-    diamond(sign * 0.105, -0.025, 0.145, 0.082, 1);
-    diamond(sign * 0.223, 0.035, 0.056, 0.09, 1);
+
+  function lathe(rings: number[][], segments: number, part: number) {
+    const start = surfaces.length;
+    for (const [z, radius] of rings) {
+      for (let i = 0; i <= segments; i++) {
+        const angle = (i / segments) * Math.PI * 2;
+        vertex(radius * Math.cos(angle), radius * Math.sin(angle), z, i / segments, part);
+      }
+    }
+    connectRows(start, rings.length, segments + 1);
   }
-  diamond(0, 0, 0.118, 0.14, 1);
-  diamond(0, 0.02, 0.058, 0.07, 2);
+
+  // Flared pommel, two grip sections and the collar under the guard.
+  lathe([
+    [-0.95, 0], [-0.95, 0.092], [-0.938, 0.104], [-0.912, 0.103],
+    [-0.9, 0.082], [-0.856, 0.062], [-0.59, 0.052], [-0.58, 0.065],
+    [-0.559, 0.065], [-0.55, 0.052], [-0.278, 0.057], [-0.26, 0.083],
+    [-0.22, 0.092], [-0.21, 0],
+  ], 12, 1);
+  lathe([
+    [-0.24, 0], [-0.232, 0.105], [-0.219, 0.201], [-0.222, 0.216],
+    [-0.212, 0.222], [-0.196, 0.219], [-0.192, 0.215], [-0.169, 0.215],
+    [-0.165, 0.222], [-0.149, 0.221], [-0.143, 0.205], [-0.144, 0.105],
+    [-0.117, 0.071], [-0.098, 0.058], [-0.085, 0],
+  ], 20, 2);
+
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geometry.setAttribute('surface', new THREE.Float32BufferAttribute(surfaces, 1));
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute("surface", new THREE.Float32BufferAttribute(surfaces, 1));
   geometry.setIndex(indices);
+  geometry.computeVertexNormals();
   return geometry;
 }
 
@@ -63,10 +82,16 @@ attribute float surface;
 varying vec2 bladeUv;
 varying float part;
 varying float phase;
+varying vec3 viewNormal;
+varying vec3 localPosition;
 void main() {
   bladeUv = uv;
   part = surface;
+  localPosition = position;
   phase = dot(instanceMatrix[3].xy, vec2(0.78, 0.42));
+  mat3 basis = mat3(instanceMatrix);
+  vec3 scale2 = vec3(dot(basis[0],basis[0]), dot(basis[1],basis[1]), dot(basis[2],basis[2]));
+  viewNormal = normalMatrix * basis * (normal / scale2);
   gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.);
 }`;
 
@@ -75,29 +100,63 @@ uniform float animationTime;
 varying vec2 bladeUv;
 varying float part;
 varying float phase;
+varying vec3 viewNormal;
+varying vec3 localPosition;
+
+// Average fine ornament at distance so narrow bands don't sparkle as swords move.
+float band(float distanceToLine, float width, float pixel) {
+  float blur = max(pixel * .5, .0001);
+  return smoothstep(-blur, blur, distanceToLine + width)
+       - smoothstep(-blur, blur, distanceToLine - width);
+}
+
 void main() {
-  float u = bladeUv.x, y = bladeUv.y;
-  float bevel = smoothstep(.86, 1.0, abs(u));
-  float ridge = 1.0 - smoothstep(.012, .12, abs(u));
+  float u = bladeUv.x;
+  float z = bladeUv.y;
+  float x = abs(u);
+  float du = fwidth(u);
+  float dz = fwidth(z);
+  vec3 n = normalize(viewNormal);
+  float reflection = dot(n, normalize(vec3(-.35,.64,.72)));
+  float shine = pow(max(0., reflection), 18.) + .45 * pow(abs(n.y), 14.);
+  float sweep = pow(.5 + .5*cos(phase + animationTime * 1.45 - z * 3.), 10.);
+  vec3 gold = vec3(.95,.50,.105) * (.71 + .54 * shine + .24 * sweep);
+  vec3 jade = vec3(.015,.49,.285);
+  vec3 glint = vec3(.47,1.,.78);
   vec3 color;
   if (part < .5) {
-    vec3 left = vec3(.012,.28,.18);
-    vec3 right = vec3(.004,.095,.07);
-    vec3 gold = vec3(1.55,.80,.13);
-    vec3 jade = vec3(.12,.88,.58);
-    float filament = .12 * pow(.5 + .5*cos(19.*u + 5.*y + 2.*sin(3.*y)), 7.);
-    float highlight = pow(max(0.,cos(phase + animationTime*.82 - y*1.2)), 18.);
-    vec3 face = mix(left,right,step(0.,u)) + jade * (.37*ridge + filament);
-    // Match the staggered yellow flash on the other formations.
-    float auraPulse = smoothstep(0.27, 0.82, sin(animationTime * 20.0 + phase * 2.8));
-    float bodyGlow = (0.65 + 0.35 * ridge) * (1.0 - bevel);
-    face += vec3(1.0, 0.73, 0.085) * (0.66 * bodyGlow * auraPulse);
-    color = mix(face, gold * (.58 + .26 * highlight), .68 * bevel);
-    color += jade * (highlight * .10 * (1. - bevel));
-  } else if (part < 1.5) {
-    color = mix(vec3(.38,.14,.012), vec3(1.23,.77,.16), abs(u-.18));
+    float spine = 1. - smoothstep(.18,.39,x);
+    float jointPhase = 3.1*z + .64*z*z + .25 + .36*x*x;
+    float joint = fract(jointPhase + .5) - .5;
+    float detail = 1. - smoothstep(.14,.65, du);
+    float node = band(joint, .049, fwidth(jointPhase)) * detail * spine;
+    float flare = exp(-abs(joint)*13.) * detail;
+    float rib = band(u + .12 + .068*flare, .048, du);
+    float flute = band(x - .68, .033, du);
+    float edge = band(x - .94, .062, du);
+    float filigree = sin(225.*z + 5.*sin(77.*x)) * (1. - smoothstep(.004,.025,dz));
+    color = vec3(.001,.018,.012) + jade * (.11 + .22*spine + .09*u + .10*sweep);
+    color *= 1. - .71 * band(x - .395, .059, du) - .58*node;
+    color += glint * (.38*rib + .19*flute + .09*shine + .48*node*step(0.,joint));
+    color = mix(color, gold * (1. + .28*filigree), edge);
   } else {
-    color = mix(vec3(.012,.13,.09),vec3(.13,.54,.32),1.-abs(u));
+    float radius = length(localPosition.xy);
+    float angle = 6.2831853*u;
+    color = vec3(.001,.017,.012) + jade * (.16*max(0.,reflection) + .08*sweep) + glint*.14*shine;
+    if (part < 1.5) {
+      float t = fract((z + .9)/.33);
+      float leaf = sin(3.*angle + 8.*t) + .68*cos(6.2831853*t);
+      float engraving = band(leaf,.13,fwidth(leaf)) * smoothstep(.0,.18,t) * (1.-smoothstep(.82,1.,t));
+      color += jade * engraving * .63;
+      float trim = band(z+.928,.006,dz) + band(z+.57,.004,dz) + band(z+.247,.007,dz);
+      color = mix(color,gold,min(1.,trim));
+    } else {
+      float braid = cos(40.*angle) * (1. - smoothstep(.003,.023,du));
+      float rim = band(z+.181,.013,dz) * smoothstep(.19,.21,radius);
+      float inlay = band(radius-.112,.008,fwidth(radius));
+      color += jade * .24 * smoothstep(.18,.22,radius);
+      color = mix(color,gold*(1.+.32*braid),max(rim,inlay));
+    }
   }
   gl_FragColor = vec4(color, 1.);
   #include <tonemapping_fragment>
@@ -106,12 +165,9 @@ void main() {
 
 export function makeSwordMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: {
-      animationTime: { value: 0 },
-    },
+    uniforms: { animationTime: { value: 0 } },
     vertexShader,
     fragmentShader,
-    side: THREE.DoubleSide,
     toneMapped: false,
   });
 }

@@ -17,23 +17,37 @@ varying vec2 vUv;
 uniform float uTime;
 uniform float uOpacity;
 
+float line(float d, float width, float pixel) {
+  return 1. - smoothstep(width, width + pixel, abs(d));
+}
 void main() {
-  vec2 center = vec2(0.5, 0.5);
-  float dist = distance(vUv, center);
-  
-  // 环形纹理生成
-  float ring1 = smoothstep(0.48, 0.485, dist) - smoothstep(0.49, 0.495, dist);
-  float ring2 = smoothstep(0.42, 0.425, dist) - smoothstep(0.43, 0.435, dist);
-  
-  // 旋转的符文点缀 (模拟)
-  float angle = atan(vUv.y - 0.5, vUv.x - 0.5);
-  float runes = sin(angle * 10.0 + uTime) * 0.5 + 0.5;
-  float runeRing = smoothstep(0.35, 0.45, dist) * runes * (smoothstep(0.45, 0.35, dist));
-
-  vec3 color = vec3(1.0, 0.9, 0.4); // 金色
-  float alpha = (ring1 + ring2 + runeRing * 0.3) * uOpacity;
-  
-  gl_FragColor = vec4(color, alpha);
+  vec2 p = 2.*vUv-1.;
+  float r = length(p);
+  float pixel = max(.001, fwidth(r));
+  float a = atan(p.y,p.x);
+  float rings = line(r-.93,.007,pixel) + line(r-.89,.002,pixel)
+    + line(r-.76,.005,pixel) + line(r-.72,.002,pixel)
+    + line(r-.48,.005,pixel) + line(r-.31,.004,pixel) + line(r-.23,.009,pixel);
+  // Eight interlocking spear points and a counter-rotating inner seal.
+  float sector = mod(a+.392699, .785398)-.392699;
+  vec2 cell = r*vec2(cos(sector),abs(sin(sector)));
+  float spear = line(cell.y+.39*cell.x-.38,.006,pixel)*step(.28,cell.x);
+  spear += line(cell.y,.003,pixel)*smoothstep(.27,.55,r);
+  float inner = mod(a-uTime*.27+.785398,1.570796)-.785398;
+  float seal = line(r*cos(inner)-.357,.006,pixel)+line(r*cos(.785398-abs(inner))-.357,.004,pixel);
+  float node = abs(cell.x-.59)+cell.y;
+  float jewel = line(node-.068,.005,pixel)+exp(-node*43.);
+  float id = (a+uTime*.19)*48./6.283185;
+  vec2 glyph = vec2((fract(id+.5)-.5)*.108,r-.825);
+  glyph.x *= mix(-1.,1.,mod(floor(id+.5),2.));
+  float strokes = min(abs(glyph.x+.024),abs(glyph.y-.52*glyph.x));
+  strokes = min(strokes,abs(abs(glyph.y)+.55*glyph.x-.029));
+  float runes = line(strokes,.003,pixel)*step(max(abs(glyph.x)*1.27,abs(glyph.y)),.045);
+  float glow = .24*exp(-abs(r-.83)*11.)+.37*exp(-r*3.)+.24*exp(-node*9.);
+  vec3 gold = vec3(1.24,.83,.04);
+  vec3 light = gold*(rings+spear+seal+jewel+runes+glow);
+  light += vec3(1.,.84,.37)*exp(-abs(r-.23)*32.)*(.65+.3*sin(3.*uTime));
+  gl_FragColor = vec4(light, uOpacity*(1.-smoothstep(.96,1.,r)));
 }
 `;
 
@@ -55,7 +69,7 @@ export function MagicCircle() {
       meshRef.current.visible = false;
       return;
     }
-    const targetOpacity = gestureMode === 'DAGENG' && isTracking ? 1 : 0;
+    const targetOpacity = gestureMode === 'DAGENG' ? 1 : 0;
 
     // 平滑淡入淡出
     opacityRef.current = THREE.MathUtils.lerp(
@@ -76,7 +90,11 @@ export function MagicCircle() {
     if (meshRef.current.visible) {
       // 固定在上方较高的位置
       const targetPos = useHandStore.getState().targetPosition;
-      meshRef.current.position.set(targetPos.x, targetPos.y + 15, targetPos.z);
+      meshRef.current.position.set(
+        isTracking ? targetPos.x : 0,
+        (isTracking ? targetPos.y : 0) + 15,
+        isTracking ? targetPos.z : 0,
+      );
     }
   });
 
@@ -89,7 +107,7 @@ export function MagicCircle() {
   );
 
   return (
-    <mesh ref={meshRef} rotation={[-Math.PI / 2, 0, 0]} scale={[40, 40, 1]}>
+    <mesh ref={meshRef} rotation={[-Math.PI / 2 - 0.32, 0, 0]} scale={[49, 49, 1]}>
       <planeGeometry args={[1, 1]} />
       <shaderMaterial
         ref={materialRef}

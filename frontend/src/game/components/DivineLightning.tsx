@@ -40,7 +40,6 @@ export function DivineLightning() {
   useFrame(({ clock }) => {
     if (!lineRef.current) return;
 
-    const isTracking = useHandStore.getState().isTracking;
     const gestureMode = useHandStore.getState().gestureMode;
     const time = clock.getElapsedTime();
 
@@ -69,7 +68,7 @@ export function DivineLightning() {
 
     // 闪烁逻辑
     const flash = Math.sin(time * flashSpeed) > flashThreshold;
-    lineRef.current.visible = flash && isTracking && gestureMode !== 'LOTUS';
+    lineRef.current.visible = flash && gestureMode === 'DAGENG';
     if (!lineRef.current.visible) return;
 
     const positions = window.swordPositions;

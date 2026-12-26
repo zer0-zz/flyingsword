@@ -20,15 +20,13 @@
 }
 
 .brand-mark {
+  display: block;
   width: 52px;
   height: 52px;
+  flex: 0 0 52px;
   border-radius: 14px;
-  display: grid;
-  place-items: center;
-  font-size: 26px;
-  font-weight: 700;
-  color: #04121a;
-  background: linear-gradient(135deg, #34f5a8, #c8ffe6);
+  object-fit: cover;
+  background: #0c2624;
   box-shadow: 0 0 30px rgba(52, 245, 168, 0.35);
 }
 

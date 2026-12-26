@@ -3,17 +3,20 @@ import type { RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { makeSwordGeometry, makeSwordMaterial } from './SwordAppearance';
+import { makeSwordAura } from './swordEffects';
 
 const TAU = Math.PI * 2;
 
 const tiers = [
-  { name: 'outer', count: 18, radius: 5.65, length: 1.36, width: 1.46, depth: .42, offset: .04, period: -30 },
-  { name: 'inner', count: 24, radius: 3.5, length: .96, width: .95, depth: -.26, offset: .18, period: 20 },
-  { name: 'short', count: 18, radius: 3.46, length: .57, width: .71, depth: .62, offset: .04 + Math.PI / 18, period: 11 },
+  { name: 'outer', count: 64, radius: 5.65, length: 1.36, width: 1.46, depth: .42, offset: .04, period: -30 },
+  { name: 'inner', count: 48, radius: 3.5, length: .96, width: .95, depth: -.26, offset: .18, period: 20 },
+  { name: 'short', count: 32, radius: 2.25, length: .57, width: .71, depth: .62, offset: .04 + Math.PI / 18, period: 11 },
 ];
 
-function SwordTier({ tier, geometry, orbitTime }: {
-  tier: typeof tiers[number]; geometry: THREE.BufferGeometry; orbitTime: RefObject<number>;
+type SwordAura = ReturnType<typeof makeSwordAura>;
+
+function SwordTier({ tier, geometry, aura, orbitTime }: {
+  tier: typeof tiers[number]; geometry: THREE.BufferGeometry; aura: SwordAura; orbitTime: RefObject<number>;
 }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const material = useMemo(() => makeSwordMaterial(), []);
@@ -23,21 +26,37 @@ function SwordTier({ tier, geometry, orbitTime }: {
     const pose = new THREE.Object3D();
     for (let i = 0; i < tier.count; i++) {
       const variation = Math.sin(i * 2.4 + tier.offset);
-      const angle = tier.offset + i * TAU / tier.count + 0.023 * variation;
+      const angle = tier.offset + i * TAU / tier.count + 0.004 * variation;
       const radius = tier.radius + .16 * Math.sin(i * 1.72);
       pose.position.set(radius * Math.cos(angle), radius * Math.sin(angle), tier.depth + .22 * variation);
-      pose.rotation.set(0, 0, angle - Math.PI / 2 + variation * .035);
-      pose.scale.set(tier.width * (1 + .12 * variation), tier.length * (1 + .22 * variation), 1);
+      pose.rotation.set(
+        -Math.PI / 2,
+        0,
+        angle - Math.PI / 2 + variation * 0.012,
+        'ZXY',
+      );
+      pose.scale.set(
+        tier.width * (1 + .12 * variation),
+        1,
+        tier.length * (1 + .065 * variation),
+      );
       pose.updateMatrix();
       mesh.current.setMatrixAt(i, pose.matrix);
     }
     mesh.current.instanceMatrix.needsUpdate = true;
     mesh.current.computeBoundingSphere();
-  }, [tier]);
+    const auraMesh = aura.attach(mesh.current);
+    return () => {
+      mesh.current?.remove(auraMesh);
+      auraMesh.dispose();
+    };
+  }, [tier, aura]);
   useFrame(({ clock }) => {
     if (!mesh.current) return;
     mesh.current.rotation.z = orbitTime.current * TAU / tier.period;
     material.uniforms.animationTime.value = clock.elapsedTime;
+    aura.material.uniforms.time.value = clock.elapsedTime;
+    aura.material.uniforms.dragon.value = 0;
   }, -1);
   return (
     <instancedMesh ref={mesh} args={[geometry, undefined, tier.count]}>
@@ -83,8 +102,8 @@ function SwordLightning({ wheel, elapsed }: {
       child.updateMatrix();
       for (let i = 0; i < child.count; i++) {
         child.getMatrixAt(i, matrix);
-        const bladePoint = anchor < outerBladeCount ? 2.35 : 0.25;
-        anchors[anchor++].set(0.06, bladePoint, 0.04).applyMatrix4(matrix).applyMatrix4(child.matrix);
+        const bladePoint = anchor < outerBladeCount ? 1.5 : 0.3;
+        anchors[anchor++].set(0.04, 0.06, bladePoint).applyMatrix4(matrix).applyMatrix4(child.matrix);
       }
     }
 
@@ -158,12 +177,17 @@ export function LotusBlades({ orbitTime, rotationTime }: {
   orbitTime: RefObject<number>; rotationTime: RefObject<number>;
 }) {
   const geometry = useMemo(makeSwordGeometry, []);
-  useEffect(() => () => geometry.dispose(), [geometry]);
+  const aura = useMemo(() => makeSwordAura(), []);
+  useEffect(() => () => {
+    geometry.dispose();
+    aura.geometry.dispose();
+    aura.material.dispose();
+  }, [geometry, aura]);
   const wheel = useRef<THREE.Group>(null);
   return (
-    <group ref={wheel} name="lotus-sword-wheel" scale-x={1.27}>
+    <group ref={wheel} name="lotus-sword-wheel" scale-x={1.04}>
       {tiers.map(tier => <SwordTier key={tier.name} tier={tier} geometry={geometry}
-        orbitTime={rotationTime} />)}
+        aura={aura} orbitTime={rotationTime} />)}
       <SwordLightning wheel={wheel} elapsed={orbitTime} />
     </group>
   );
