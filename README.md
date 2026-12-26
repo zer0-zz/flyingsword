@@ -152,6 +152,6 @@ npm run build           # electron-builder 生成 NSIS 安装包
 
 - 摄像头画面只在浏览器本地处理，不上传；剑阵渲染也在浏览器本地完成。
 - `hand_landmarker.task` 为 MediaPipe 官方模型（Apache-2.0），来源见 `frontend/README.md`。
-- 剑阵算法与视觉参考/移植自 **TheSwordArray 原版及修改版**（MIT License），详见 `THIRD_PARTY_NOTICES.md`。
+- 剑阵算法与视觉有参考 **TheSwordArray**（MIT License），详见 `THIRD_PARTY_NOTICES.md`。
 - `data/hagridv2_gestures/` 是 HaGRIDv2 的衍生关键点子集，按 HaGRID Public License 发布，详见其 [数据卡片](data/hagridv2_gestures/README.md)、[NOTICE.md](data/hagridv2_gestures/NOTICE.md) 和 [许可原文](data/hagridv2_gestures/LICENSE_HaGRIDv2_en.pdf)。
 - 课程要求的 AI 工具使用说明、成员贡献与数据许可信息将在最终报告附录中补全。
