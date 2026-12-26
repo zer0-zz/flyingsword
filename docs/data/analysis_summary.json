@@ -1,0 +1,424 @@
+{
+  "labels": [
+    "sword",
+    "fist",
+    "palm",
+    "rock"
+  ],
+  "comparison": {
+    "mlp": {
+      "accuracy": 0.99875,
+      "macro_f1": 0.9987499713897705,
+      "f1_by_class": {
+        "sword": 0.9987515807151794,
+        "fist": 0.9987484216690063,
+        "palm": 1.0,
+        "rock": 0.9975000023841858
+      },
+      "rows_actual": [
+        "sword",
+        "fist",
+        "palm",
+        "rock"
+      ],
+      "columns_predicted": [
+        "sword",
+        "fist",
+        "palm",
+        "rock"
+      ],
+      "confusion_matrix": [
+        [
+          400,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          399,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          400,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          399
+        ]
+      ]
+    },
+    "svm": {
+      "accuracy": 0.998125,
+      "macro_f1": 0.9981257915496826,
+      "f1_by_class": {
+        "sword": 0.9975000023841858,
+        "fist": 0.9987484216690063,
+        "palm": 1.0,
+        "rock": 0.9962546825408936
+      },
+      "rows_actual": [
+        "sword",
+        "fist",
+        "palm",
+        "rock"
+      ],
+      "columns_predicted": [
+        "sword",
+        "fist",
+        "palm",
+        "rock"
+      ],
+      "confusion_matrix": [
+        [
+          399,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          399,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          400,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          399
+        ]
+      ]
+    },
+    "cnn": {
+      "accuracy": 0.99875,
+      "macro_f1": 0.9987499713897705,
+      "f1_by_class": {
+        "sword": 0.9987515807151794,
+        "fist": 0.9987484216690063,
+        "palm": 1.0,
+        "rock": 0.9975000023841858
+      },
+      "rows_actual": [
+        "sword",
+        "fist",
+        "palm",
+        "rock"
+      ],
+      "columns_predicted": [
+        "sword",
+        "fist",
+        "palm",
+        "rock"
+      ],
+      "confusion_matrix": [
+        [
+          400,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          399,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          400,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          399
+        ]
+      ]
+    },
+    "rules": {
+      "accuracy": 0.609375,
+      "macro_f1": 0.5992144346237183,
+      "f1_by_class": {
+        "sword": 0.6621392369270325,
+        "fist": 0.9852216839790344,
+        "palm": 0.4126984179019928,
+        "rock": 0.3367983400821686
+      },
+      "rows_actual": [
+        "sword",
+        "fist",
+        "palm",
+        "rock"
+      ],
+      "columns_predicted": [
+        "sword",
+        "fist",
+        "palm",
+        "rock",
+        "pinch",
+        "unknown"
+      ],
+      "confusion_matrix": [
+        [
+          390,
+          2,
+          0,
+          0,
+          0,
+          8
+        ],
+        [
+          0,
+          400,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          76,
+          5,
+          104,
+          0,
+          0,
+          215
+        ],
+        [
+          312,
+          5,
+          0,
+          81,
+          1,
+          1
+        ]
+      ]
+    }
+  },
+  "mlp_best_epoch": 21,
+  "mlp_best_val_macro_f1": 0.9993749856948853,
+  "cnn_best_epoch": 34,
+  "cnn_best_val_macro_f1": 0.9987492561340332,
+  "svm_best": {
+    "C": 1.0,
+    "gamma": 0.1,
+    "val_macro_f1": 0.9981265068054199
+  },
+  "svm_support_vectors": 238,
+  "svm_trials": 12,
+  "mlp_params": 14020,
+  "cnn_params": 92772,
+  "latency": {
+    "mlp_ms": 0.0642,
+    "cnn_ms": 0.1094,
+    "svm_ms": 0.0961
+  },
+  "current_angle_rule": {
+    "accuracy": 0.99,
+    "macro_f1": 0.9940298505690779
+  },
+  "current_angle_rule_pred_distribution": {
+    "sword": 396,
+    "fist": 394,
+    "palm": 402,
+    "rock": 395,
+    "pinch": 0,
+    "unknown": 13
+  },
+  "errors": {
+    "mlp": [
+      {
+        "index": 406,
+        "id": "test_fist_00006",
+        "true": "fist",
+        "pred": "rock",
+        "confidence": 0.662,
+        "source_label": "fist",
+        "image_id": "bf8dbcf7-77d5-452a-a109-0472939908df",
+        "user_id": "21b41cfec0160f67cbd70965f1ef294ca0a695c2f306e0fe5d73faeb6cf2aaf5"
+      },
+      {
+        "index": 1454,
+        "id": "test_rock_00254",
+        "true": "rock",
+        "pred": "sword",
+        "confidence": 0.9137,
+        "source_label": "rock",
+        "image_id": "14c1fa0b-f92e-4566-9cad-f43d8c13f1bb",
+        "user_id": "397fd0051c5c7652a91650322fd66a5899c9f84feb6536df1399b75301cd6701"
+      }
+    ],
+    "svm": [
+      {
+        "index": 172,
+        "id": "test_sword_00172",
+        "true": "sword",
+        "pred": "rock",
+        "confidence": 0.4806,
+        "source_label": "two_up_inverted",
+        "image_id": "e7b6df52-f6aa-456d-8629-a81109bd26a3",
+        "user_id": "c5448f2d6d687af1dd810692d2549ae8d9e68d3fb3d352c2b507f6d9530731f1"
+      },
+      {
+        "index": 406,
+        "id": "test_fist_00006",
+        "true": "fist",
+        "pred": "rock",
+        "confidence": 0.4897,
+        "source_label": "fist",
+        "image_id": "bf8dbcf7-77d5-452a-a109-0472939908df",
+        "user_id": "21b41cfec0160f67cbd70965f1ef294ca0a695c2f306e0fe5d73faeb6cf2aaf5"
+      },
+      {
+        "index": 1454,
+        "id": "test_rock_00254",
+        "true": "rock",
+        "pred": "sword",
+        "confidence": 0.5803,
+        "source_label": "rock",
+        "image_id": "14c1fa0b-f92e-4566-9cad-f43d8c13f1bb",
+        "user_id": "397fd0051c5c7652a91650322fd66a5899c9f84feb6536df1399b75301cd6701"
+      }
+    ],
+    "cnn": [
+      {
+        "index": 406,
+        "id": "test_fist_00006",
+        "true": "fist",
+        "pred": "rock",
+        "confidence": 0.7264,
+        "source_label": "fist",
+        "image_id": "bf8dbcf7-77d5-452a-a109-0472939908df",
+        "user_id": "21b41cfec0160f67cbd70965f1ef294ca0a695c2f306e0fe5d73faeb6cf2aaf5"
+      },
+      {
+        "index": 1454,
+        "id": "test_rock_00254",
+        "true": "rock",
+        "pred": "sword",
+        "confidence": 0.9967,
+        "source_label": "rock",
+        "image_id": "14c1fa0b-f92e-4566-9cad-f43d8c13f1bb",
+        "user_id": "397fd0051c5c7652a91650322fd66a5899c9f84feb6536df1399b75301cd6701"
+      }
+    ]
+  },
+  "splits": {
+    "train": {
+      "total": 8000,
+      "users": 3852,
+      "per_class": {
+        "sword": 2000,
+        "fist": 2000,
+        "palm": 2000,
+        "rock": 2000
+      },
+      "source_labels": {
+        "sword": [
+          "peace",
+          "peace_inverted",
+          "two_up",
+          "two_up_inverted"
+        ],
+        "fist": [
+          "fist"
+        ],
+        "palm": [
+          "palm",
+          "stop",
+          "stop_inverted"
+        ],
+        "rock": [
+          "rock"
+        ]
+      }
+    },
+    "val": {
+      "total": 1600,
+      "users": 393,
+      "per_class": {
+        "sword": 400,
+        "fist": 400,
+        "palm": 400,
+        "rock": 400
+      },
+      "source_labels": {
+        "sword": [
+          "peace",
+          "peace_inverted",
+          "two_up",
+          "two_up_inverted"
+        ],
+        "fist": [
+          "fist"
+        ],
+        "palm": [
+          "palm",
+          "stop",
+          "stop_inverted"
+        ],
+        "rock": [
+          "rock"
+        ]
+      }
+    },
+    "test": {
+      "total": 1600,
+      "users": 611,
+      "per_class": {
+        "sword": 400,
+        "fist": 400,
+        "palm": 400,
+        "rock": 400
+      },
+      "source_labels": {
+        "sword": [
+          "peace",
+          "peace_inverted",
+          "two_up",
+          "two_up_inverted"
+        ],
+        "fist": [
+          "fist"
+        ],
+        "palm": [
+          "palm",
+          "stop",
+          "stop_inverted"
+        ],
+        "rock": [
+          "rock"
+        ]
+      }
+    }
+  },
+  "data_files": [
+    "fig_architecture.png",
+    "fig_cases.png",
+    "fig_confusion.png",
+    "fig_models.png",
+    "fig_training.png",
+    "fig_ui_duo.png",
+    "fig_ui_jade.png",
+    "fig_ui_white.png",
+    "ui_guide.png",
+    "ui_jade_lotus.png",
+    "ui_white_dageng.png",
+    "ui_white_lotus.png",
+    "ui_white_shield.png"
+  ]
+}
