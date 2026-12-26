@@ -509,16 +509,8 @@ export default function App() {
               </div>
             </div>
 
-            {status !== "running" && (
+            {(status === "starting" || status === "error") && (
               <div className="placeholder">
-                {status === "idle" && (
-                  <>
-                    <p className="placeholder-title">四象剑阵</p>
-                    <p>
-                      启动摄像头：剑指=游龙，握拳=护盾，张掌=莲花，结印=大庚；也可点击左上角手动切换。
-                    </p>
-                  </>
-                )}
                 {status === "starting" && (
                   <>
                     <p className="placeholder-title">正在启动…</p>
@@ -629,7 +621,7 @@ export default function App() {
         <CapturePanel ref={captureRef} running={running} hasHand={hasHand} />
 
         <p className="footnote">
-          剑指、握拳、张掌、结印分别对应游龙、护盾、莲花、大庚。保持手势 0.25 秒切阵。
+          剑指、握拳、张掌、结印分别对应游龙、护盾、莲花、大庚。保持手势 0.25 秒切阵，也可点击左上角手动切换。
           {model !== "rules" && "模型置信度低于 80% 时保持当前剑阵。"}
         </p>
       </main>
