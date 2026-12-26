@@ -97,6 +97,7 @@ void main() {
 
 const fragmentShader = `
 uniform float animationTime;
+uniform float brightness;
 varying vec2 bladeUv;
 varying float part;
 varying float phase;
@@ -158,14 +159,14 @@ void main() {
       color = mix(color,gold*(1.+.32*braid),max(rim,inlay));
     }
   }
-  gl_FragColor = vec4(color, 1.);
+  gl_FragColor = vec4(color * brightness, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
 export function makeSwordMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { animationTime: { value: 0 } },
+    uniforms: { animationTime: { value: 0 }, brightness: { value: 1 } },
     vertexShader,
     fragmentShader,
     toneMapped: false,

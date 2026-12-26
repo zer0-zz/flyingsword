@@ -8,7 +8,7 @@ export function makeSwordAura() {
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
-    uniforms: { time: { value: 0 }, dragon: { value: 0 } },
+    uniforms: { time: { value: 0 }, dragon: { value: 0 }, boltStrength: { value: 1 }, auraStrength: { value: 1 } },
     vertexShader: `
       uniform float dragon;
       varying vec2 blade;
@@ -26,7 +26,7 @@ export function makeSwordAura() {
         gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `
-      uniform float time, dragon;
+      uniform float time, dragon, boltStrength, auraStrength;
       varying vec2 blade;
       varying float seed;
       float jitter(float t) {
@@ -45,7 +45,7 @@ export function makeSwordAura() {
         float fork = arc - (.33 + .13*sin(seed))*sin(z*4.+phase) + .45*bend;
         bolt += .62*exp(-abs(fork)/width)*(.012/width)*pow(pulse,3.);
         float mask = smoothstep(-.2,.12,z)*(1.-smoothstep(1.94,2.32,z));
-        vec3 light = vec3(1.9,1.42,.72)*bolt*(.46+.88*pulse);
+        vec3 light = vec3(1.9,1.42,.72)*bolt*boltStrength*(.46+.88*pulse);
         light += vec3(.015,.095,.085)*exp(-abs(x)*6.);
         light *= mask;
         if (dragon > .5) {
@@ -55,7 +55,7 @@ export function makeSwordAura() {
           float stream = exp(-abs(abs(x)-.19-.095*wave)*32.);
           light += vec3(.055,.95,.68)*fade*(.24*mist+.13*stream);
         }
-        gl_FragColor = vec4(light, 1.);
+        gl_FragColor = vec4(light * auraStrength, 1.);
       }`,
   });
   material.forceSinglePass = true;
@@ -71,7 +71,7 @@ export function makeSwordAura() {
 
 export function makeShieldOrb(radius: number) {
   const material = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 } },
+    uniforms: { time: { value: 0 }, strength: { value: 1 } },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -85,7 +85,7 @@ export function makeShieldOrb(radius: number) {
       }`,
     fragmentShader: `
       varying vec3 n, eye;
-      uniform float time;
+      uniform float time, strength;
       void main() {
         vec3 p = normalize(n);
         float rim = 1.-max(0.,dot(p, normalize(eye)));
@@ -100,7 +100,7 @@ export function makeShieldOrb(radius: number) {
             *(.55*exp(-85.*abs(d))+.22*exp(-10.*abs(d)));
         }
         light += vec3(.36,1.,.73)*(pow(rim,2.)+1.8*pow(rim,7.));
-        gl_FragColor = vec4(light,.73);
+        gl_FragColor = vec4(light * strength, .73 * strength);
       }`,
   });
   return new THREE.Mesh(new THREE.SphereGeometry(radius, 80, 56), material);

@@ -61,7 +61,7 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
   const material = useMemo(() => makeSwordMaterial(), []);
   const aura = useMemo(() => makeSwordAura(), []);
   const shieldOrb = useMemo(
-    () => makeShieldOrb(CONFIG.shieldRadius * CONFIG.shieldSizeScale * 0.72),
+    () => makeShieldOrb(CONFIG.shieldRadius * CONFIG.shieldSizeScale * 0.58),
     [],
   );
   useLayoutEffect(() => {
@@ -106,8 +106,13 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
     const extendPath = state.extendPath;
     const previewDragon = gestureMode === 'DRAGON' && !isTracking;
 
+    const dragonMode = gestureMode === 'DRAGON';
     aura.material.uniforms.time.value = time;
-    aura.material.uniforms.dragon.value = gestureMode === 'DRAGON' ? 1 : 0;
+    aura.material.uniforms.dragon.value = dragonMode ? 1 : 0;
+    aura.material.uniforms.auraStrength.value = dragonMode ? 0.3 : 1;
+    aura.material.uniforms.boltStrength.value = dragonMode ? 0.4 : 1;
+    material.uniforms.brightness.value =
+      dragonMode ? 1.25 : gestureMode === 'SHIELD' ? 1.15 : 1;
 
     shieldOrb.visible = gestureMode === 'SHIELD' && !showingWheel;
     if (shieldOrb.visible) {
@@ -117,6 +122,7 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
         shieldOrb.position.copy(origin.set(0, 0, 0));
       }
       shieldOrb.material.uniforms.time.value = time;
+      shieldOrb.material.uniforms.strength.value = 0.42;
       shieldOrb.scale.setScalar(1 + 0.014 * Math.sin(time * 2.4));
     }
 
@@ -357,6 +363,8 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
       if (gestureMode === 'DAGENG') {
         if (i === 0) targetScale = 6; // 主剑巨大化
         else targetScale = 1.5; // 普通剑 1.5倍
+      } else if (gestureMode === 'SHIELD') {
+        targetScale = 1.35;
       }
 
       const currentScale = meshRef.current.userData.currentScale || 1;
