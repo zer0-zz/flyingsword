@@ -21,7 +21,7 @@
 - [x] Windows 桌面版（Electron + PyInstaller，版本 1.1.0）
 - [x] 失败案例分析与报告图表整理（`docs/failure_analysis.md`、`docs/figures/`、`docs/data/analysis_summary.json`）
 - [x] 项目报告 PDF（`docs/flyingsword_report.pdf`，正文 5 页 + 附录 2 页，含封面）
-- [ ] 3–5 分钟演示视频（方案与逐字稿见 `docs/video_script.md`）
+- [x] 项目报告和讲解视频在在线教学平台提交
 
 ## 手势数据集
 
@@ -151,7 +151,7 @@ npm run build           # electron-builder 生成 NSIS 安装包
 | 手部关键点 | MediaPipe Tasks Vision（HandLandmarker，本地 wasm + 模型） |
 | 手势数据 | HaGRIDv2 官方 21 点手部关键点标注（四类子集，见 `data/`） |
 | 后端 | FastAPI + WebSocket |
-| 模型 | PyTorch MLP，导出为 TorchScript |
+| 模型 | MLP、1D-CNN（PyTorch，导出为 TorchScript）+ RBF-SVM（scikit-learn） |
 
 ## 说明
 
@@ -159,4 +159,4 @@ npm run build           # electron-builder 生成 NSIS 安装包
 - `hand_landmarker.task` 为 MediaPipe 官方模型（Apache-2.0），来源见 `frontend/README.md`。
 - 剑阵算法与视觉有参考 **TheSwordArray**（MIT License），详见 `THIRD_PARTY_NOTICES.md`。
 - `data/hagridv2_gestures/` 是 HaGRIDv2 的衍生关键点子集，按 HaGRID Public License 发布，详见其 [数据卡片](data/hagridv2_gestures/README.md)、[NOTICE.md](data/hagridv2_gestures/NOTICE.md) 和 [许可原文](data/hagridv2_gestures/LICENSE_HaGRIDv2_en.pdf)。
-- 课程要求的 AI 工具使用说明、成员贡献与数据许可信息将在最终报告附录中补全。
+- 课程要求的 AI 工具使用说明、成员贡献与数据许可信息已整理在项目报告附录中。
