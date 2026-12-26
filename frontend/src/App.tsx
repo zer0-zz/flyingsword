@@ -18,6 +18,7 @@ import {
 } from "./game/gestureClient";
 import { CapturePanel, type CaptureHandle } from "./CapturePanel";
 import { GestureGuide } from "./GestureGuide";
+import { useHandStore, type SwordStyle } from "./game/store";
 import {
   EMPTY_HAND_STATE,
   type Formation,
@@ -116,6 +117,7 @@ export default function App() {
   const [hasHand, setHasHand] = useState(false);
   const [gesture, setGesture] = useState<Gesture>("unknown");
   const [model, setModel] = useState<ModelId | "rules">("mlp");
+  const [swordStyle, setSwordStyle] = useState<SwordStyle>("jade");
   const [connection, setConnection] = useState<Connection>("connecting");
   const [confidence, setConfidence] = useState<number | null>(null);
   const [pipPos, setPipPos] = useState<{ x: number; y: number } | null>(null);
@@ -132,6 +134,10 @@ export default function App() {
   useEffect(() => {
     formationRef.current = formation;
   }, [formation]);
+
+  useEffect(() => {
+    useHandStore.getState().setSwordStyle(swordStyle);
+  }, [swordStyle]);
 
   const currentFormation =
     FORMATIONS.find((item) => item.id === formation) ?? FORMATIONS[0];
@@ -573,6 +579,15 @@ export default function App() {
 
         <div className="toolbar">
           <div className="toolbar-row">
+            <select
+              className="sword-style"
+              aria-label="剑种"
+              value={swordStyle}
+              onChange={(event) => setSwordStyle(event.target.value as SwordStyle)}
+            >
+              <option value="jade">青竹剑</option>
+              <option value="white">白玉剑</option>
+            </select>
             <select
               className="recognition-mode"
               aria-label="识别模式"

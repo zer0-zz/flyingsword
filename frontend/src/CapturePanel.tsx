@@ -139,7 +139,7 @@ export function CapturePanel({ ref, running, hasHand }: Props) {
   }
 
   return (
-    <section className="capture" aria-label="手势采集">
+    <section className={`capture${open ? " capture-open" : ""}`} aria-label="手势采集">
       <div className="capture-heading">
         <button
           type="button"

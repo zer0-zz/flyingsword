@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { useHandStore } from '../store';
 import { makeSwordGeometry, makeSwordMaterial } from './SwordAppearance';
 import { makeSwordAura } from './swordEffects';
 
@@ -78,11 +79,17 @@ function SwordTier({ tier, geometry, orbitTime }: {
   useFrame(({ clock }) => {
     if (!mesh.current) return;
     mesh.current.rotation.z = orbitTime.current * TAU / tier.period;
+    const whiteMode = useHandStore.getState().swordStyle === 'white' ? 1 : 0;
     material.uniforms.animationTime.value = clock.elapsedTime;
+    material.uniforms.whiteMode.value = whiteMode;
+    material.uniforms.brightness.value = whiteMode ? 0.85 : 1;
     aura.material.uniforms.time.value = clock.elapsedTime;
     aura.material.uniforms.dragon.value = 0;
-    aura.material.uniforms.boltStrength.value =
-      tier.name === 'outer' ? 0.08 : tier.name === 'inner' ? 0.4 : 0.3;
+    aura.material.uniforms.whiteMode.value = whiteMode;
+    aura.material.uniforms.auraStrength.value = whiteMode ? 0.55 : 1;
+    aura.material.uniforms.boltStrength.value = whiteMode
+      ? (tier.name === 'outer' ? 0.12 : 0.3)
+      : (tier.name === 'outer' ? 0.08 : tier.name === 'inner' ? 0.4 : 0.3);
   }, -1);
   return (
     <instancedMesh ref={mesh} args={[geometry, undefined, tier.count]}>
@@ -96,6 +103,7 @@ const boltSlots = centerBoltSlots + 2;
 const boltSegments = 12;
 const boltPeriod = 0.36;
 const boltColor = new THREE.Color().setRGB(1.55, 0.83, 0.21);
+const whiteBoltColor = new THREE.Color().setRGB(1.15, 1.65, 2.1);
 
 function SwordLightning({ wheel, elapsed }: {
   wheel: RefObject<THREE.Group | null>; elapsed: RefObject<number>;
@@ -120,6 +128,8 @@ function SwordLightning({ wheel, elapsed }: {
     const time = elapsed.current - 0.7;
     lines.current.visible = time > 0;
     if (time <= 0) return;
+    const activeBoltColor =
+      useHandStore.getState().swordStyle === 'white' ? whiteBoltColor : boltColor;
 
     const outerBladeCount = tiers[0].count;
     let anchor = 0;
@@ -136,9 +146,9 @@ function SwordLightning({ wheel, elapsed }: {
     let vertex = 0;
     function writeSegment(start: THREE.Vector3, finish: THREE.Vector3, intensity: number) {
       positions.setXYZ(vertex, start.x, start.y, start.z);
-      colors.setXYZ(vertex++, boltColor.r * intensity, boltColor.g * intensity, boltColor.b * intensity);
+      colors.setXYZ(vertex++, activeBoltColor.r * intensity, activeBoltColor.g * intensity, activeBoltColor.b * intensity);
       positions.setXYZ(vertex, finish.x, finish.y, finish.z);
-      colors.setXYZ(vertex++, boltColor.r * intensity, boltColor.g * intensity, boltColor.b * intensity);
+      colors.setXYZ(vertex++, activeBoltColor.r * intensity, activeBoltColor.g * intensity, activeBoltColor.b * intensity);
     }
 
     slots.current.forEach((slot, index) => {

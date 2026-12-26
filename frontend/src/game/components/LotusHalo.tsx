@@ -1,6 +1,7 @@
 import { useMemo, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { AdditiveBlending } from 'three';
+import { useHandStore } from '../store';
 
 const vertexShader = `
   varying vec2 planePosition;
@@ -15,9 +16,8 @@ const fragmentShader = `
   varying vec2 planePosition;
   uniform float elapsed;
   uniform float animationTime;
+  uniform float whiteMode;
   const float TAU = 6.2831853;
-  const vec3 gold = vec3(1.0, 0.54, 0.073);
-  const vec3 jade = vec3(0.09, 0.94, 0.59);
 
   float stroke(float distanceToLine, float width, float pixel) {
     return 1.0 - smoothstep(max(width - pixel, 0.0), width + pixel, abs(distanceToLine));
@@ -41,6 +41,8 @@ const fragmentShader = `
   }
 
   void main() {
+    vec3 gold = mix(vec3(1.0, 0.54, 0.073), vec3(0.34, 0.8, 1.0), whiteMode);
+    vec3 jade = mix(vec3(0.09, 0.94, 0.59), vec3(0.58, 0.92, 1.0), whiteMode);
     float r = length(planePosition);
     float pixel = max(0.008, 0.65 * length(fwidth(planePosition)));
     float reveal = smoothstep(0.0, 0.14, elapsed - 0.065 * r);
@@ -154,17 +156,19 @@ const fragmentShader = `
         + gold * shards * (0.81 * softBand(ripple, 0.033 + pixel * 0.28)
         + 0.21 * softBand(ripple + 0.44, 0.078))) * envelope;
     }
+    light *= mix(1.0, 0.78, whiteMode);
     gl_FragColor = vec4(light, reveal);
   }
 `;
 
 export function LotusHalo({ elapsed }: { elapsed: RefObject<number> }) {
   const uniforms = useMemo(() => ({
-    elapsed: { value: 0 }, animationTime: { value: 0 },
+    elapsed: { value: 0 }, animationTime: { value: 0 }, whiteMode: { value: 0 },
   }), []);
   useFrame(({ clock }) => {
     uniforms.elapsed.value = elapsed.current;
     uniforms.animationTime.value = clock.elapsedTime;
+    uniforms.whiteMode.value = useHandStore.getState().swordStyle === 'white' ? 1 : 0;
   });
 
   return (

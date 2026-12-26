@@ -32,17 +32,21 @@ export const CONFIG = {
 
 // 手势模式
 export type GestureMode = 'DRAGON' | 'SHIELD' | 'LOTUS' | 'DAGENG';
+export type SwordStyle = 'jade' | 'white';
 
 interface HandState {
   targetPosition: THREE.Vector3;
   isTracking: boolean;
   gestureMode: GestureMode; // 当前手势模式
+  previousGestureMode: GestureMode;
+  swordStyle: SwordStyle;
   pathHistory: THREE.Vector3[];
   lastDirection: THREE.Vector3;
 
   setTarget: (pos: THREE.Vector3) => void;
   setTracking: (tracking: boolean) => void;
   setGestureMode: (mode: GestureMode) => void;
+  setSwordStyle: (style: SwordStyle) => void;
   updatePath: (pos: THREE.Vector3) => void;
   extendPath: () => void;
 }
@@ -51,6 +55,8 @@ export const useHandStore = create<HandState>((set, get) => ({
   targetPosition: new THREE.Vector3(0, 0, 0),
   isTracking: false,
   gestureMode: 'LOTUS',
+  previousGestureMode: 'LOTUS',
+  swordStyle: 'jade',
   pathHistory: Array.from(
     { length: CONFIG.pathHistoryLength },
     () => new THREE.Vector3(0, 0, 0)
@@ -61,7 +67,14 @@ export const useHandStore = create<HandState>((set, get) => ({
 
   setTracking: (tracking) => set({ isTracking: tracking }),
 
-  setGestureMode: (mode) => set({ gestureMode: mode }),
+  setGestureMode: (mode) =>
+    set((state) =>
+      state.gestureMode === mode
+        ? {}
+        : { previousGestureMode: state.gestureMode, gestureMode: mode },
+    ),
+
+  setSwordStyle: (style) => set({ swordStyle: style }),
 
   updatePath: (pos) => {
     const { pathHistory, lastDirection } = get();

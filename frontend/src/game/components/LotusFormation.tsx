@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useHandStore } from '../store';
 import { LotusBlades } from './LotusBlades';
+import { WhiteBurst } from './WhiteBurst';
 import { LotusHalo } from './LotusHalo';
 
 type SwarmState = {
@@ -18,6 +19,8 @@ const trailSteps = 8;
 const trailLimit = 60;
 const trailGold = new THREE.Color().setRGB(1.2, 0.71, 0.19);
 const trailJade = new THREE.Color().setRGB(0.08, 0.96, 0.65);
+const trailWhite = new THREE.Color().setRGB(1.55, 2.0, 2.35);
+const trailCyan = new THREE.Color().setRGB(0.24, 1.08, 1.78);
 
 type Turn = { point: THREE.Vector3; tangent: THREE.Vector3; time: number; arrival: number };
 
@@ -63,6 +66,11 @@ function matchSwords(sources: THREE.Vector3[], targets: THREE.Vector3[]) {
 
 export function LotusFormation({ positions, velocities, swarm, swarmToBlade, onSettled }: SwarmState) {
   const wheel = useRef<THREE.Group>(null);
+  const burst = useRef(
+    useHandStore.getState().swordStyle === 'white' &&
+      useHandStore.getState().previousGestureMode === 'DAGENG',
+  ).current;
+  const transitionDuration = burst ? 1.85 : formationTime;
   const trailGeometry = useMemo(() => {
     const geometry = new THREE.BufferGeometry();
     for (const attribute of ['position', 'color']) {
@@ -213,18 +221,19 @@ export function LotusFormation({ positions, velocities, swarm, swarmToBlade, onS
         const bearing = remains
           ? Math.atan2(goal.y, goal.x) - direction * (0.52 + 0.40 * variation)
           : spread + direction * (0.24 + 0.36 * variation);
-        const range = radius * (0.93 + 0.33 * variation);
+        const range = radius * (0.93 + 0.33 * variation) * (burst ? 1.38 : 1);
         const point = new THREE.Vector3(Math.cos(bearing) * range, Math.sin(bearing) * range * 0.79,
           (variation - 0.5) * radius * 0.55).applyQuaternion(group.quaternion).add(center);
         const tangent = new THREE.Vector3(-Math.sin(bearing), Math.cos(bearing) * 0.79, 0)
           .applyQuaternion(group.quaternion).multiplyScalar(radius * direction * (2 + 0.85 * variation));
-        return { point, tangent, time: 0.36 + 0.13 * variation,
-          arrival: remains ? 1.02 + 0.23 * variation : 0.92 + 0.30 * variation };
+        return { point, tangent,
+          time: (0.36 + 0.13 * variation) * (burst ? 1.05 : 1),
+          arrival: (remains ? 1.02 + 0.23 * variation : 0.92 + 0.30 * variation) * (burst ? 1.25 : 1) };
       });
     }
 
     const age = orbitTime.current;
-    const progress = age / formationTime;
+    const progress = age / transitionDuration;
     if (progress >= 1) {
       gathering.current = false;
       source.visible = false;
@@ -265,7 +274,10 @@ export function LotusFormation({ positions, velocities, swarm, swarmToBlade, onS
       pose.updateMatrix();
       source.setMatrixAt(i, pose.matrix);
       if (!remains || age <= 0 || returnProgress >= 1 || vertex >= trailLimit * trailSteps * 2) return;
-      const color = slot % 4 === 0 ? trailGold : trailJade;
+      const whiteStyle = useHandStore.getState().swordStyle === 'white';
+      const color = whiteStyle
+        ? (slot % 4 === 0 ? trailWhite : trailCyan)
+        : (slot % 4 === 0 ? trailGold : trailJade);
       const strength = 1.32 * THREE.MathUtils.smoothstep(age, 0.02, 0.16) * (1 - arrival);
       previous.copy(pose.position);
       for (let step = 1; step <= trailSteps; step++) {
@@ -288,6 +300,7 @@ export function LotusFormation({ positions, velocities, swarm, swarmToBlade, onS
     <>
       <group ref={wheel}>
         <LotusHalo elapsed={haloElapsed} />
+        {burst && <WhiteBurst elapsed={orbitTime} duration={transitionDuration} />}
         <LotusBlades orbitTime={orbitTime} rotationTime={rotationTime} />
       </group>
       <lineSegments geometry={trailGeometry} frustumCulled={false}>

@@ -98,6 +98,7 @@ void main() {
 const fragmentShader = `
 uniform float animationTime;
 uniform float brightness;
+uniform float whiteMode;
 varying vec2 bladeUv;
 varying float part;
 varying float phase;
@@ -121,9 +122,11 @@ void main() {
   float reflection = dot(n, normalize(vec3(-.35,.64,.72)));
   float shine = pow(max(0., reflection), 18.) + .45 * pow(abs(n.y), 14.);
   float sweep = pow(.5 + .5*cos(phase + animationTime * 1.45 - z * 3.), 10.);
-  vec3 gold = vec3(.95,.50,.105) * (.71 + .54 * shine + .24 * sweep);
-  vec3 jade = vec3(.015,.49,.285);
-  vec3 glint = vec3(.47,1.,.78);
+  vec3 gold = mix(vec3(.95,.50,.105), vec3(.52,.76,1.), whiteMode) * (.71 + .54 * shine + .24 * sweep);
+  vec3 jade = mix(vec3(.015,.49,.285), vec3(.2,.55,1.), whiteMode);
+  vec3 glint = mix(vec3(.47,1.,.78), vec3(.88,.96,1.), whiteMode);
+  vec3 dark = mix(vec3(.001,.018,.012), vec3(.02,.07,.14), whiteMode);
+  vec3 darkHilt = mix(vec3(.001,.017,.012), vec3(.02,.07,.14), whiteMode);
   vec3 color;
   if (part < .5) {
     float spine = 1. - smoothstep(.18,.39,x);
@@ -136,14 +139,14 @@ void main() {
     float flute = band(x - .68, .033, du);
     float edge = band(x - .94, .062, du);
     float filigree = sin(225.*z + 5.*sin(77.*x)) * (1. - smoothstep(.004,.025,dz));
-    color = vec3(.001,.018,.012) + jade * (.11 + .22*spine + .09*u + .10*sweep);
+    color = dark + jade * (.11 + .22*spine + .09*u + .10*sweep);
     color *= 1. - .71 * band(x - .395, .059, du) - .58*node;
     color += glint * (.38*rib + .19*flute + .09*shine + .48*node*step(0.,joint));
     color = mix(color, gold * (1. + .28*filigree), edge);
   } else {
     float radius = length(localPosition.xy);
     float angle = 6.2831853*u;
-    color = vec3(.001,.017,.012) + jade * (.16*max(0.,reflection) + .08*sweep) + glint*.14*shine;
+    color = darkHilt + jade * (.16*max(0.,reflection) + .08*sweep) + glint*.14*shine;
     if (part < 1.5) {
       float t = fract((z + .9)/.33);
       float leaf = sin(3.*angle + 8.*t) + .68*cos(6.2831853*t);
@@ -166,7 +169,7 @@ void main() {
 
 export function makeSwordMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { animationTime: { value: 0 }, brightness: { value: 1 } },
+    uniforms: { animationTime: { value: 0 }, brightness: { value: 1 }, whiteMode: { value: 0 } },
     vertexShader,
     fragmentShader,
     toneMapped: false,

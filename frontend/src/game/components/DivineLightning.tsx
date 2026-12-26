@@ -42,6 +42,9 @@ export function DivineLightning() {
 
     const gestureMode = useHandStore.getState().gestureMode;
     const time = clock.getElapsedTime();
+    material.color.set(
+      useHandStore.getState().swordStyle === 'white' ? 0x9bd8ff : 0xffdd44,
+    );
 
     // 目标强度：大庚模式为 1，其他为 0
     const targetIntensity = gestureMode === 'DAGENG' ? 1 : 0;

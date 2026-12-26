@@ -25,8 +25,114 @@ declare global {
   }
 }
 
+type WhiteDagengSlot = {
+  ring: number;
+  radius: number;
+  baseAngle: number;
+  dir: number;
+  z: number;
+  scale: number;
+  speed: number;
+};
+
+// 白剑大庚：正面同心漩涡剑环，剑身沿圆周切线排列
+const WHITE_DAGENG_SLOTS: WhiteDagengSlot[] = (() => {
+  const ringCount = 6;
+  const inner = 8;
+  const outer = 28;
+  const radii = Array.from(
+    { length: ringCount },
+    (_, ring) => inner + ((outer - inner) * ring) / (ringCount - 1),
+  );
+  const total = radii.reduce((sum, radius) => sum + radius, 0);
+  const counts = radii.map((radius) =>
+    Math.max(1, Math.round((CONFIG.swordCount * radius) / total)),
+  );
+  counts[counts.length - 1] += CONFIG.swordCount - counts.reduce((a, b) => a + b, 0);
+  const random = (salt: number, index: number) => {
+    const value = Math.sin((index + 1) * 12.9898 + salt * 78.233) * 43758.5453;
+    return value - Math.floor(value);
+  };
+  const slots: WhiteDagengSlot[] = [];
+  let index = 0;
+  for (let ring = 0; ring < ringCount; ring++) {
+    const dir = ring % 2 === 0 ? 1 : -1;
+    const count = counts[ring];
+    for (let k = 0; k < count; k++) {
+      slots.push({
+        ring,
+        radius: radii[ring] + (random(1, index) - 0.5) * 0.6,
+        baseAngle:
+          (k / count) * Math.PI * 2 +
+          ring * 0.52 +
+          (random(2, index) - 0.5) * 0.035,
+        dir,
+        z: (random(3, index) - 0.5) * 1.1,
+        scale: 0.95 + random(4, index) * 0.45,
+        speed: 0.35 + ring * 0.045,
+      });
+      index++;
+    }
+  }
+  return slots;
+})();
+
+type WhiteLotusSlot = {
+  ring: number;
+  radius: number;
+  baseAngle: number;
+  dir: number;
+  z: number;
+  scale: number;
+  speed: number;
+};
+
+// 白剑莲花：由大庚剑环向外张开的放射剑阵
+const WHITE_LOTUS_SLOTS: WhiteLotusSlot[] = (() => {
+  const ringCount = 6;
+  const inner = 6.5;
+  const outer = 26.5;
+  const radii = Array.from(
+    { length: ringCount },
+    (_, ring) => inner + ((outer - inner) * ring) / (ringCount - 1),
+  );
+  const total = radii.reduce((sum, radius) => sum + radius, 0);
+  const counts = radii.map((radius) =>
+    Math.max(1, Math.round((CONFIG.swordCount * radius) / total)),
+  );
+  counts[counts.length - 1] += CONFIG.swordCount - counts.reduce((a, b) => a + b, 0);
+  const random = (salt: number, index: number) => {
+    const value = Math.sin((index + 1) * 12.9898 + salt * 78.233) * 43758.5453;
+    return value - Math.floor(value);
+  };
+  const slots: WhiteLotusSlot[] = [];
+  let index = 0;
+  for (let ring = 0; ring < ringCount; ring++) {
+    const dir = ring % 2 === 0 ? 1 : -1;
+    const count = counts[ring];
+    for (let k = 0; k < count; k++) {
+      slots.push({
+        ring,
+        radius: radii[ring] + (random(1, index) - 0.5) * 0.55,
+        baseAngle:
+          (k / count) * Math.PI * 2 +
+          ring * 0.47 +
+          (random(2, index) - 0.5) * 0.022,
+        dir,
+        z: (random(3, index) - 0.5) * 0.9,
+        scale: 1.0 + random(4, index) * 0.35,
+        speed: 0.12 + ring * 0.025,
+      });
+      index++;
+    }
+  }
+  return slots;
+})();
+
 export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete?: () => void }) {
-  const showingWheel = useHandStore(state => state.gestureMode === 'LOTUS');
+  const showingWheel = useHandStore(
+    (state) => state.gestureMode === 'LOTUS' && state.swordStyle !== 'white',
+  );
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const auraMeshRef = useRef<THREE.InstancedMesh | null>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -36,6 +142,9 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
   // 物理状态
   const positions = useRef<THREE.Vector3[]>([]);
   const velocities = useRef<THREE.Vector3[]>([]);
+  const swordScales = useRef<number[]>([]);
+  const lastModeRef = useRef<string | null>(null);
+  const lastStyleRef = useRef<string | null>(null);
 
   // 初始化
   if (positions.current.length === 0) {
@@ -54,6 +163,7 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
         Math.sin(angle) * speed, 1.4 * Math.cos(i)));
     }
     window.swordPositions = positions.current;
+    swordScales.current = new Array(CONFIG.swordCount).fill(1);
   }
 
   const geometry = useMemo(() => makeSwordGeometry(), []);
@@ -105,12 +215,29 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
     const pathHistory = state.pathHistory;
     const extendPath = state.extendPath;
     const previewDragon = gestureMode === 'DRAGON' && !isTracking;
+    const whiteSword = state.swordStyle === 'white';
 
     const dragonMode = gestureMode === 'DRAGON';
+    const whiteDageng = whiteSword && gestureMode === 'DAGENG';
+    const whiteLotus = whiteSword && gestureMode === 'LOTUS';
+    const modeChanged = gestureMode !== lastModeRef.current;
+    const styleChanged = state.swordStyle !== lastStyleRef.current;
+    lastModeRef.current = gestureMode;
+    lastStyleRef.current = state.swordStyle;
+    const snapWhite =
+      whiteSword &&
+      (gestureMode === 'LOTUS' || gestureMode === 'DAGENG') &&
+      (modeChanged || styleChanged);
+
+
     aura.material.uniforms.time.value = time;
     aura.material.uniforms.dragon.value = dragonMode ? 1 : 0;
-    aura.material.uniforms.auraStrength.value = dragonMode ? 0.3 : 1;
-    aura.material.uniforms.boltStrength.value = dragonMode ? 0.4 : 1;
+    aura.material.uniforms.auraStrength.value =
+      dragonMode ? 0.3 : whiteDageng ? 0.68 : 1;
+    aura.material.uniforms.boltStrength.value =
+      dragonMode ? 0.4 : whiteDageng ? 0.55 : 1;
+    material.uniforms.whiteMode.value = whiteSword ? 1 : 0;
+    aura.material.uniforms.whiteMode.value = whiteSword ? 1 : 0;
     material.uniforms.brightness.value =
       dragonMode ? 1.25 : gestureMode === 'SHIELD' ? 1.15 : 1;
 
@@ -123,6 +250,7 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
       }
       shieldOrb.material.uniforms.time.value = time;
       shieldOrb.material.uniforms.strength.value = 0.42;
+      shieldOrb.material.uniforms.whiteMode.value = whiteSword ? 1 : 0;
       shieldOrb.scale.setScalar(1 + 0.014 * Math.sin(time * 2.4));
     }
 
@@ -205,47 +333,67 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
         // 添加微小波动
         target.x += Math.sin(time * 3 + i) * 0.2 * shieldScale;
         target.y += Math.cos(time * 3 + i * 0.7) * 0.2 * shieldScale;
+      } else if (whiteLotus) {
+        // 白剑莲花：同心圆环上的放射飞剑
+        const slot = WHITE_LOTUS_SLOTS[i];
+        const theta = slot.baseAngle + time * slot.speed * slot.dir;
+        target.set(
+          currentTarget.x + Math.cos(theta) * slot.radius,
+          currentTarget.y + Math.sin(theta) * slot.radius,
+          currentTarget.z + slot.z,
+        );
       } else if (gestureMode === 'DAGENG') {
         // ============ 大庚剑阵 ============
-
-        // 特殊处理：第0号剑作为【镇派主剑】
-        if (i === 0) {
-          const centralHeight = currentTarget.y + 5; // 主剑稍微高一点
-          target.set(currentTarget.x, centralHeight, currentTarget.z);
-          // 主剑的 scale 在下面统一设置
-        } else {
-          // 其他剑：环绕主剑
-          // 修正 i 索引，让分布计算不包含 0
-          const effectiveI = i - 1;
-          const effectiveCount = CONFIG.swordCount - 1;
-
-          // 垂直圆柱/环形阵列，剑尖朝下
-          const layerCount = 10;
-          const perLayer = Math.max(1, Math.floor(effectiveCount / layerCount));
-          const layerIdx = Math.floor(effectiveI / perLayer);
-          const idxInLayer = effectiveI % perLayer;
-
-          // 半径：多层同心圆 (基础半径 + 层间距)
-          // 增加基础半径，给主剑留出空间
-          const radius = CONFIG.dagengRadius + layerIdx * 1.5 + 2;
-
-          // 角度：偶数层顺时针，奇数层逆时针
-          const dir = layerIdx % 2 === 0 ? 1 : -1;
-          const theta =
-            (idxInLayer / perLayer) * Math.PI * 2 +
-            time * CONFIG.dagengRotateSpeed * dir;
-
-          // 高度：呈圆柱分布
-          const hCenter = currentTarget.y - 10;
-          const hRange = CONFIG.dagengHeight;
-          const hRand = Math.sin(effectiveI * 13.1) * 0.5 + 0.5;
-          const height = hCenter + (hRand - 0.5) * hRange;
-
+        if (whiteSword) {
+          const slot = WHITE_DAGENG_SLOTS[i];
+          const theta = slot.baseAngle + time * slot.speed * slot.dir;
+          const pulse = Math.sin(time * 0.75 - slot.ring * 0.9) * 0.65;
+          const radius = slot.radius + pulse;
           target.set(
             currentTarget.x + Math.cos(theta) * radius,
-            height,
-            currentTarget.z + Math.sin(theta) * radius
+            currentTarget.y + Math.sin(theta) * radius,
+            currentTarget.z + slot.z + Math.sin(time * 0.6 + slot.ring) * 0.3,
           );
+        } else {
+          // 特殊处理：第0号剑作为【镇派主剑】
+          if (i === 0) {
+            const centralHeight = currentTarget.y + 5; // 主剑稍微高一点
+            target.set(currentTarget.x, centralHeight, currentTarget.z);
+            // 主剑的 scale 在下面统一设置
+          } else {
+            // 其他剑：环绕主剑
+            // 修正 i 索引，让分布计算不包含 0
+            const effectiveI = i - 1;
+            const effectiveCount = CONFIG.swordCount - 1;
+
+            // 垂直圆柱/环形阵列，剑尖朝下
+            const layerCount = 10;
+            const perLayer = Math.max(1, Math.floor(effectiveCount / layerCount));
+            const layerIdx = Math.floor(effectiveI / perLayer);
+            const idxInLayer = effectiveI % perLayer;
+
+            // 半径：多层同心圆 (基础半径 + 层间距)
+            // 增加基础半径，给主剑留出空间
+            const radius = CONFIG.dagengRadius + layerIdx * 1.5 + 2;
+
+            // 角度：偶数层顺时针，奇数层逆时针
+            const dir = layerIdx % 2 === 0 ? 1 : -1;
+            const theta =
+              (idxInLayer / perLayer) * Math.PI * 2 +
+              time * CONFIG.dagengRotateSpeed * dir;
+
+            // 高度：呈圆柱分布
+            const hCenter = currentTarget.y - 10;
+            const hRange = CONFIG.dagengHeight;
+            const hRand = Math.sin(effectiveI * 13.1) * 0.5 + 0.5;
+            const height = hCenter + (hRand - 0.5) * hRange;
+
+            target.set(
+              currentTarget.x + Math.cos(theta) * radius,
+              height,
+              currentTarget.z + Math.sin(theta) * radius
+            );
+          }
         }
       } else {
         // ============ 游龙模式 ============
@@ -281,14 +429,30 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
         }
       }
 
-      if (!previewDragon) {
+      if (snapWhite || whiteLotus) {
+        // 白玉莲花锁定在圆环上，只按环心旋转，不靠物理追目标而漂移
+        pos.copy(target);
+        vel.set(0, 0, 0);
+      } else if (!previewDragon) {
         // 动态速度（护盾模式下速度更快以快速就位）
         const distance = target.distanceTo(pos) / shieldScale;
-        let speed =
-          gestureMode === 'SHIELD' ? CONFIG.sprintSpeed : CONFIG.maxSpeed;
-        if (distance > 4) speed = CONFIG.sprintSpeed;
-        else if (distance < 1) speed = distance * CONFIG.maxSpeed;
-        speed *= shieldScale;
+        let speed: number;
+        if (whiteLotus) {
+          // 快速平滑地进入莲花圆环，避免目标附近来回弹跳
+          speed = Math.min(
+            CONFIG.sprintSpeed * 2,
+            Math.max(CONFIG.maxSpeed * 1.2, distance * 18),
+          );
+        } else {
+          speed =
+            gestureMode === 'SHIELD' ? CONFIG.sprintSpeed : CONFIG.maxSpeed;
+          if (distance > 4) speed = CONFIG.sprintSpeed;
+          else if (distance < 1) speed = distance * CONFIG.maxSpeed;
+          if (whiteSword && gestureMode === 'DAGENG') {
+            speed *= 2.0;
+          }
+          speed *= shieldScale;
+        }
 
         // 计算转向力
         const desired = target.sub(pos);
@@ -307,7 +471,9 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
         const steer = desired.sub(vel);
         // 护盾模式下需要更强的控制力
         const steerFactor =
-          gestureMode === 'SHIELD' ? 3 : 1;
+          gestureMode === 'SHIELD' ? 3 :
+            whiteSword && gestureMode === 'DAGENG' ? 2.4 :
+              whiteLotus ? 2.6 : 1;
         steer.clampLength(0, CONFIG.steerForce * delta * steerFactor * shieldScale);
 
         vel.add(steer);
@@ -315,7 +481,8 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
         // 护盾模式下禁用分离力
         if (
           i > 0 &&
-          gestureMode !== 'SHIELD'
+          gestureMode !== 'SHIELD' &&
+          !whiteLotus
         ) {
           const prev = positions.current[i - 1];
           const diff = pos.clone().sub(prev);
@@ -347,9 +514,27 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
           const tangent = new THREE.Vector3(-relPos.z, 0, relPos.x).normalize();
           lookTarget = pos.clone().add(tangent);
         }
+      } else if (whiteLotus) {
+        const slot = WHITE_LOTUS_SLOTS[i];
+        const theta = slot.baseAngle + time * slot.speed * slot.dir;
+        lookTarget = pos.clone().add(
+          new THREE.Vector3(Math.cos(theta), Math.sin(theta), 0),
+        );
       } else if (gestureMode === 'DAGENG') {
-        // 大庚剑阵：剑尖垂直向下，仿佛随时落下
-        lookTarget = pos.clone().add(new THREE.Vector3(0, -1, 0));
+        if (whiteSword) {
+          const slot = WHITE_DAGENG_SLOTS[i];
+          const theta = slot.baseAngle + time * slot.speed * slot.dir;
+          lookTarget = pos.clone().add(
+            new THREE.Vector3(
+              -Math.sin(theta) * slot.dir,
+              Math.cos(theta) * slot.dir,
+              0,
+            ),
+          );
+        } else {
+          // 大庚剑阵：剑尖垂直向下，仿佛随时落下
+          lookTarget = pos.clone().add(new THREE.Vector3(0, -1, 0));
+        }
       } else {
         lookTarget = pos
           .clone()
@@ -361,23 +546,30 @@ export function SwordSwarm({ onOpeningComplete = () => {} }: { onOpeningComplete
       // 2秒过渡：大约 0.02 的 lerp 速度 (60fps)
       let targetScale = 1;
       if (gestureMode === 'DAGENG') {
-        if (i === 0) targetScale = 6; // 主剑巨大化
+        if (whiteSword) targetScale = WHITE_DAGENG_SLOTS[i].scale;
+        else if (i === 0) targetScale = 6; // 主剑巨大化
         else targetScale = 1.5; // 普通剑 1.5倍
       } else if (gestureMode === 'SHIELD') {
         targetScale = 1.35;
+      } else if (whiteLotus) {
+        targetScale = WHITE_LOTUS_SLOTS[i].scale;
       }
 
-      const currentScale = meshRef.current.userData.currentScale || 1;
-      // 为主剑使用稍慢的变大速度，更有沉重感
-      const lerpSpeed = i === 0 && gestureMode === 'DAGENG' ? 0.01 : 0.02;
-      const newScale = THREE.MathUtils.lerp(
-        currentScale,
-        targetScale,
-        lerpSpeed
-      );
-
-      // 保存当前 scale 到 userData 以便下一帧使用
-      meshRef.current.userData.currentScale = newScale;
+      let newScale: number;
+      if (whiteSword) {
+        if (snapWhite || whiteLotus) {
+          newScale = targetScale;
+        } else {
+          const currentScale = swordScales.current[i] ?? 1;
+          newScale = THREE.MathUtils.lerp(currentScale, targetScale, 0.02);
+        }
+        swordScales.current[i] = newScale;
+      } else {
+        const currentScale = meshRef.current.userData.currentScale || 1;
+        const lerpSpeed = i === 0 && gestureMode === 'DAGENG' ? 0.01 : 0.02;
+        newScale = THREE.MathUtils.lerp(currentScale, targetScale, lerpSpeed);
+        meshRef.current.userData.currentScale = newScale;
+      }
 
       dummy.scale.set(newScale, newScale, newScale);
 
